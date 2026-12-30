@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Nueva factura</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#F5F3EE;--surface:#FFF;--surface2:#F0EDE6;--border:#E2DDD4;
+  --text:#1A1814;--text2:#6B6560;--text3:#A09A93;
+  --accent:#2D5016;--accent-light:#EAF0E0;
+  --danger:#C0392B;--danger-light:#FDECEA;
+  --warn:#B7791F;--warn-light:#FEF3E2;
+  --ok:#276749;--ok-light:#E6F4EE;
+  --blue:#1A4A7A;--blue-light:#E8F0F8;
+  --afip:#00529B;
+  --serif:'DM Serif Display',Georgia,serif;
+  --sans:'DM Sans',system-ui,sans-serif;
+  --radius:10px;--radius-lg:16px;--shadow:0 2px 12px rgba(0,0,0,0.07);
+}
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--text);color:white;padding:10px 18px;border-radius:var(--radius);font-size:13px;z-index:999;opacity:0;transform:translateY(10px);transition:all .25s;pointer-events:none;max-width:320px}
+.toast.show{opacity:1;transform:translateY(0)}
+#s-bandeja{--so:0 1px 2px #1d2b120d,0 6px 20px #1d2b120f;font-size:15px;}
+#s-bandeja h2{font-size:24px;letter-spacing:-.02em;line-height:1.2}#s-bandeja h3{font-size:16px}
+#s-bandeja button,#bj-dlg button{padding:7px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:500 13px var(--sans);cursor:pointer;transition:all .15s}
+#s-bandeja button:hover:not(:disabled),#bj-dlg button:hover:not(:disabled){background:var(--bg)}#s-bandeja button.p,#bj-dlg button.p{background:var(--accent);border-color:var(--accent);color:#fff}#s-bandeja button.p:hover:not(:disabled),#bj-dlg button.p:hover:not(:disabled){background:#234010}
+#s-bandeja button:disabled{opacity:.45;cursor:not-allowed}#s-bandeja button.t{border:0;background:none;padding:6px 0;text-decoration:underline;color:var(--accent)}
+#s-bandeja :focus-visible,#bj-dlg :focus-visible{outline:3px solid #8db36b;outline-offset:1px}
+#s-bandeja label,#bj-dlg label{display:block;font-size:13px;color:var(--text2);min-width:0}#s-bandeja label>*,#bj-dlg label>*{margin-top:3px;font-size:15px}
+#s-bandeja .fila,#bj-dlg .fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#s-bandeja .gr{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));margin-top:10px}
+#s-bandeja .s,#bj-dlg .s{font-size:13px;color:var(--text2)}#s-bandeja .num{font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+#s-bandeja .caja{background:#fff;border-radius:18px;box-shadow:var(--so)}#s-bandeja .caja{padding:20px;margin-bottom:12px}
+#s-bandeja .al{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:2px 4px 2px 10px;border-radius:9px;margin-top:4px;min-height:30px;width:fit-content;max-width:100%;font-size:13px;line-height:1.3}#s-bandeja .al.m{background:#fbe5e0;color:#a8321f}#s-bandeja .al.w{background:#fbecd0;color:#6b4000}#s-bandeja .al:not(:has(button)){padding-right:10px}#s-bandeja .al button{flex:none;min-height:26px;padding:2px 10px;font-size:12px;border-radius:7px}
+#s-bandeja .gr{align-items:end}#s-bandeja label>.al{margin:0 0 5px;padding:3px 10px;min-height:0;font-size:13px}#s-bandeja details[open] .cer{display:none}
+#mu-marco{container-type:inline-size;margin:16px auto 70px}#mu-marco.cel{max-width:390px}#s-bandeja #mu-hoja{padding:0;margin:0;background:none;border-radius:0;box-shadow:none}#mu-hoja .cols{display:grid;gap:16px;margin-top:16px}#mu-hoja .col2{display:grid;gap:16px;grid-template-rows:auto 1fr}#mu-hoja .cab,#mu-hoja .pn{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;box-shadow:var(--shadow);min-width:0}#mu-hoja h2,#mu-hoja h3{font-family:var(--sans);font-weight:600;letter-spacing:-.01em}#mu-hoja .ob{color:var(--danger);font-weight:600}#mu-hoja h2{font-size:22px}#mu-hoja h3{font-size:17px}#mu-hoja .cab .s{margin-top:4px}#mu-hoja .pie{padding-top:16px}#mu-hoja .otra{border-top:1px solid var(--border);margin-top:18px;padding-top:18px}#mu-hoja .ancho{margin-top:12px}#mu-hoja .arch{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--border);padding:4px 0;overflow-wrap:anywhere}
+#mu-form .gr{grid-template-columns:minmax(0,1fr)}
+#mu-hoja .rec{max-width:720px;margin:0 auto}#mu-hoja .rec .top{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:flex-start}#mu-hoja .rec .top b{font-size:17px}#mu-hoja .rec h3{font-size:15px;margin-top:22px;padding-bottom:8px;border-bottom:1px solid var(--border)}#mu-hoja .rec dl>div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:2px 16px;padding:7px 0}#mu-hoja .rec dt{font-size:13px;color:var(--text2)}#mu-hoja .rec dd{font-weight:500;overflow-wrap:anywhere;white-space:pre-line}#mu-hoja .rec .fin{margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}#mu-hoja .rec .fila{margin-top:16px}
+@container (max-width:450px){#mu-hoja .rec dl>div{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:450px){#mu-hoja .cab,#mu-hoja .pn{padding:16px}}
+#mu-drop{border:2px dashed #b9caa8;border-radius:16px;padding:20px;text-align:center;background:#fafbf7;margin-top:12px}#mu-drop.on{background:#e4eed9}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);line-height:1.45;padding:0 16px}
+#s-bandeja{max-width:760px;margin:0 auto}
+input:not([type=file]),select,textarea{display:block;width:100%;font-family:var(--sans);padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text)}
+#s-bandeja label>*{font-size:16px}#s-bandeja label>.ob{font-size:13px}#s-bandeja button{min-height:42px}textarea{resize:vertical}
+</style>
+</head>
+<body>
+<main id="s-bandeja"><p style="padding:40px 0;text-align:center">Cargando…</p></main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const URL_BASE='https://bwsrvaozpwhufnqowjej.supabase.co',CLAVE='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ3c3J2YW96cHdodWZucW93amVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1NzQxMjMsImV4cCI6MjA5MTE1MDEyM30.ui0YDGKHWTv1hmlL5rnCg5nrcZ9JdGZJfl5vAQ3lB9Q';
+function esc(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function toast(msg,ms){ms=typeof ms==='number'?ms:4000;msg=String(msg).replace(/<br>/g,' — ').replace(/&nbsp;/g,' ').replace(/<\/?(span|strong)[^>]*>/g,'');clearTimeout(toast.t);const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');toast.t=setTimeout(()=>t.classList.remove('show'),ms);}
+const BJ_IVA=['Consumidor final','Responsable inscripto','Monotributista','Exento'];
+const BJ_PAGO=['Transferencia $','Transferencia USD','Efectivo $','Efectivo USD','Tarjeta','Mixto'];
+const bjN=v=>parseFloat(v)||0,bjR=v=>Math.round(v*100)/100;
+const bjP=(v,m)=>(m==='USD'?'USD ':'$ ')+bjN(v).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const bjFecha=f=>f?new Date(f).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).replace(',',''):'';
+const bjNro=p=>`S-${new Date(p.creado).getFullYear()}-${String(p.numero).padStart(4,'0')}`;
+const bjOp=(l,v)=>l.map(x=>{const [a,b]=Array.isArray(x)?x:[x,x];return`<option value="${esc(a)}" ${a===(v??'')?'selected':''}>${esc(b)}</option>`;}).join('');
+const bjAv=()=>'';
+const BJ_OB=' <span class="ob" aria-hidden="true">*</span>',bjOb=x=>/\brequired\b/.test(x)?BJ_OB:'';
+const bjCa=(d,t,v,x='type="text"')=>`<label>${bjAv(d)}${t}${bjOb(x)}<input id="${d}" value="${esc(v)}" ${x}></label>`,bjCs=(d,t,l,v,x='')=>`<label>${bjAv(d)}${t}${bjOb(x)}<select id="${d}" ${x}>${bjOp(l.some(o=>(Array.isArray(o)?o[0]:o)===(v??''))?l:[...l,v],v)}</select></label>`;
+const muVacio=()=>({nombre:'',documento:'',condicion_iva:'',direccion:'',mail:'',nombre2:'',documento2:'',condicion_iva2:'',direccion2:'',mail2:'',reparto:'',venta:'',moneda:'ARS',forma_pago:'',observaciones:''});
+const MU={dos:false,d:muVacio(),f:[],enviado:null,enviando:'',envio:null};
+const CODIGO=location.hash.slice(1);let AG='';
+function pagina(){
+  const a={nombre:AG},d=MU.d;
+  const iva=[['','Elegir'],...BJ_IVA],persona=n=>`<div class="gr">${bjCa('mu-nombre'+n,'Nombre y apellido',d['nombre'+n],'type="text" maxlength="150" required')}${bjCa('mu-documento'+n,'CUIT o DNI',d['documento'+n],'type="text" maxlength="20" required')}${bjCs('mu-condicion_iva'+n,'Condición de IVA',iva,d['condicion_iva'+n],'required')}${bjCa('mu-direccion'+n,'Dirección (opcional)',d['direccion'+n],'type="text" maxlength="200" placeholder="Calle, número y localidad"')}${bjCa('mu-mail'+n,n?'Mail donde quiere recibir la factura la segunda persona (opcional)':'Mail donde quiero recibir la factura (opcional)',d['mail'+n],'type="email"')}</div>`;
+  return`<div id="mu-marco" ><div class="caja" id="mu-hoja">${MU.enviado?`${muResumen(MU.enviado)}`:`<form id="mu-form"><div class="cab"><h2>Nueva factura</h2><p class="s">${esc(a.nombre)}</p><p class="s">Los campos con <span class="ob">*</span> son obligatorios.</p></div>
+  <div class="cols"><div class="pn"><h3>A quién se factura</h3>${persona('')}
+  <p id="mu-preg" class="otra" style="margin-bottom:8px">¿Se factura a otra persona también?</p><div class="fila" role="group" aria-labelledby="mu-preg"><button type="button" data-bj="mudos" data-k="" class="${MU.dos?'':'p'}" aria-pressed="${!MU.dos}">No</button><button type="button" data-bj="mudos" data-k="1" class="${MU.dos?'p':''}" aria-pressed="${MU.dos}">Sí</button></div>
+  ${MU.dos?`<div class="otra"><h3>Segunda persona</h3>${persona('2')}<label class="ancho">¿Cuánto se le factura a cada una?${BJ_OB}<textarea id="mu-reparto" rows="2" required placeholder="Por ejemplo: 60% a la primera y 40% a la segunda">${esc(d.reparto)}</textarea></label></div>`:''}</div>
+  <div class="col2"><div class="pn az"><h3>Datos de la venta</h3><div class="gr">${bjCa('mu-venta','Total de venta',d.venta,'type="number" step="0.01" min="0.01" required')}${bjCs('mu-moneda','Moneda',[['ARS','Pesos'],['USD','Dólares']],d.moneda,'required')}${bjCs('mu-forma_pago','Forma de pago (opcional)',[['','Elegir'],...BJ_PAGO],d.forma_pago,'')}</div>
+  <label class="ancho">Observaciones (opcional)<textarea id="mu-observaciones" rows="2">${esc(d.observaciones)}</textarea></label></div>
+  <div class="pn am"><h3>Facturas de compra</h3><p class="al w" style="margin-top:10px;padding:8px 12px">El total de compra se calcula con las facturas que adjuntes. Revisá que estén todas.</p>
+  <div id="mu-drop"><b>Adjuntá todas las facturas juntas${BJ_OB}</b><p class="s" style="margin:4px 0 10px">En PDF, hasta 10 MB cada una.</p><input type="file" id="mu-arch" multiple accept="application/pdf" style="display:none"><button type="button" data-bj="muelegir">Elegir archivos</button></div>
+  ${MU.f.map((f,i)=>`<div class="arch"><span>${esc(f.nombre)}</span><button type="button" class="t" data-bj="muquitar" data-i="${i}" aria-label="Quitar ${esc(f.nombre)}">Quitar</button></div>`).join('')}</div></div></div>
+  <div class="pie"><button class="p" style="min-width:160px" ${MU.enviando?'disabled':''}>${MU.enviando||'Enviar'}</button></div></form>`}</div></div>`;
+}
+// Lo que la agencia acaba de mandar, para que detecte un error en el momento
+// Los mismos datos arman la pantalla y el PDF
+const MU_NOTA='Constancia de los datos enviados. No es una factura ni un comprobante de pago.';
+function muPartes({d,dos,pdf}){
+  const persona=n=>[['Nombre y apellido',d['nombre'+n]],['CUIT o DNI',d['documento'+n]],['Condición de IVA',d['condicion_iva'+n]],['Dirección',d['direccion'+n]],['Mail',d['mail'+n]]];
+  return[[dos?'Primera persona':'A quién se factura',persona('')],...(dos?[['Segunda persona',[...persona('2'),['Cuánto se le factura a cada una',d.reparto]]]]:[]),
+    ['Datos de la venta',[['Total de venta',bjP(bjN(d.venta),d.moneda)],['Forma de pago',d.forma_pago],['Observaciones',d.observaciones]]],
+    [`Facturas de compra (${pdf.length})`,pdf.map((x,i)=>['Archivo '+(i+1),x])]].map(([t,l])=>[t,l.filter(x=>String(x[1]||'').trim())]);
+}
+function muResumen(e){
+  return`<div class="pn rec"><div class="top"><div><h2>Recibimos tus datos</h2><p class="s" style="margin-top:4px">${esc(e.agencia)}</p></div><div><b>Solicitud ${esc(e.numero)}</b><p class="s">${esc(e.fecha)}</p></div></div>
+  ${muPartes(e).map(([t,l])=>`<h3>${t}</h3><dl>${l.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`).join('')}
+  <div class="fin"><p class="s">Si nos falta algo, te escribimos por WhatsApp. ¿Hay algo mal? Avisanos con el número de solicitud y lo corregimos.</p><p class="s" style="margin-top:4px">${MU_NOTA}</p><div class="fila"><button class="p" data-bj="mupdf">Descargar PDF</button><button data-bj="muotra">Enviar otra factura</button></div></div></div>`;
+}
+// PDF en hoja A4, con texto que se puede buscar y copiar
+function muPdf(e){
+  const M=56,VX=226,VERDE='.176 .314 .086',TXT='.1 .094 .078',GRIS='.42 .396 .376',hojas=[[]];let y=780;
+  const cx=document.createElement('canvas').getContext('2d');
+  const lim=s=>String(s).normalize('NFC').replace(/[\u2013\u2014\u2212]/g,'-').replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/\u2026/g,'...').replace(/\s/g,' ').replace(/[^\x20-\x7e\xa1-\xff]/g,'?');
+  const partir=(s,ancho,px,b)=>{
+    cx.font=`${b?'bold ':''}${px*10}px Arial, Helvetica, sans-serif`;const cabe=t=>cx.measureText(t).width/10<=ancho,out=[];
+    String(s).split(/\r?\n/).forEach(r=>{
+      let l='';
+      lim(r).split(' ').filter(Boolean).forEach(w=>{
+        if(l&&cabe(l+' '+w)){l+=' '+w;return;}
+        if(l)out.push(l);
+        while(!cabe(w)&&w.length>1){let n=w.length;while(n>1&&!cabe(w.slice(0,n)))n--;out.push(w.slice(0,n));w=w.slice(n);}
+        l=w;
+      });
+      if(l)out.push(l);
+    });
+    return out;
+  };
+  const pon=s=>hojas[hojas.length-1].push(s),lugar=h=>{if(y-h<56){hojas.push([]);y=780;}};
+  const txt=(s,x,px,b,col)=>pon(`BT /F${b?2:1} ${px} Tf ${col} rg ${x} ${y} Td (${lim(s).replace(/[\\()]/g,c=>'\\'+c)}) Tj ET`);
+  const linea=()=>pon(`.886 .867 .831 RG .8 w ${M} ${y} m ${595-M} ${y} l S`);
+  txt('Constancia de solicitud',M,20,1,VERDE);y-=22;
+  partir(e.agencia,595-2*M,11,0).forEach(l=>{txt(l,M,11,0,TXT);y-=15;});
+  txt(`Solicitud ${e.numero}, enviada el ${e.fecha}`,M,11,0,GRIS);y-=30;
+  muPartes(e).forEach(([t,l])=>{
+    lugar(60);txt(t,M,12.5,1,VERDE);y-=8;linea();y-=18;
+    l.forEach(([k,v])=>{
+      const a=partir(k,VX-M-14,10,0),b=partir(v,595-M-VX-10,10.5,1);
+      for(let i=0;i<Math.max(a.length,b.length);i++){lugar(14);if(a[i])txt(a[i],M,10,0,GRIS);if(b[i])txt(b[i],VX,10.5,1,TXT);y-=14;}
+      y-=5;
+    });
+    y-=14;
+  });
+  lugar(30);linea();y-=16;txt(MU_NOTA,M,9,0,GRIS);
+  const fuente=n=>`<</Type/Font/Subtype/Type1/BaseFont/${n}/Encoding/WinAnsiEncoding>>`;
+  const obj=['<</Type/Catalog/Pages 2 0 R>>',`<</Type/Pages/Count ${hojas.length}/Kids[${hojas.map((_,i)=>`${5+2*i} 0 R`).join(' ')}]>>`,fuente('Helvetica'),fuente('Helvetica-Bold')];
+  hojas.forEach((h,i)=>{const s=h.join('\n');obj.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ${6+2*i} 0 R>>`,`<</Length ${s.length}>>\nstream\n${s}\nendstream`);});
+  let f='%PDF-1.4\n';const pos=obj.map((o,i)=>{const p=f.length;f+=`${i+1} 0 obj\n${o}\nendobj\n`;return p;}),x=f.length;
+  f+=`xref\n0 ${obj.length+1}\n0000000000 65535 f \n${pos.map(p=>String(p).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<</Size ${obj.length+1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+  return new Blob([Uint8Array.from(f,c=>c.charCodeAt(0))],{type:'application/pdf'});
+}
+function muSumar(files){
+  const ok=files.filter(f=>/\.pdf$/i.test(f.name)&&f.size<=10485760);
+  if(ok.length<files.length)toast('Solo se pueden adjuntar PDF de hasta 10 MB',6000);
+  ok.forEach(f=>{if(!MU.f.some(x=>x.file&&x.nombre===f.name&&x.file.size===f.size))MU.f.push({nombre:f.name,file:f});});
+  bjDibujar();
+}
+function muLimpiar(){Object.assign(MU,{dos:false,d:muVacio(),f:[],enviado:null});}
+async function bjHuella(file){const h=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
+const caja=document.getElementById('s-bandeja');
+function bjDibujar(){
+  const ac=document.activeElement,foco=caja.contains(ac)?ac.id:'';let pos=null;try{pos=ac.selectionStart;}catch(e){}
+  caja.innerHTML=pagina();
+  if(foco){const n=document.getElementById(foco);if(n){n.focus();if(pos!==null)try{n.setSelectionRange(pos,pos);}catch(e){}}}
+}
+const mensaje=(t,x)=>{caja.innerHTML=`<div id="mu-marco"><div id="mu-hoja"><div class="pn"><h2>${t}</h2><p style="margin-top:8px">${x}</p></div></div></div>`;};
+// ── ENVÍO ────────────────────────────────────────────────────────
+async function pedir(funcion,datos){
+  let r;try{r=await fetch(`${URL_BASE}/rest/v1/rpc/${funcion}`,{method:'POST',headers:{apikey:CLAVE,Authorization:'Bearer '+CLAVE,'Content-Type':'application/json'},body:JSON.stringify(datos)});}
+  catch(e){throw new Error('No hay conexión. Lo que cargaste sigue acá: probá de nuevo.');}
+  const j=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error(j?.code==='P0001'?j.message:'Hubo un problema. Probá de nuevo en un rato.');
+  return j;
+}
+async function subir(ruta,file){
+  let r;try{r=await fetch(`${URL_BASE}/storage/v1/object/facturas/${ruta}`,{method:'POST',headers:{apikey:CLAVE,Authorization:'Bearer '+CLAVE,'Content-Type':'application/pdf'},body:file});}
+  catch(e){throw new Error('Se cortó la conexión mientras subía '+file.name+'. Probá de nuevo.');}
+  if(r.ok)return;
+  const j=await r.json().catch(()=>({}));
+  if(String(j.statusCode)==='409'||j.error==='Duplicate')return; // ya había subido en el intento anterior
+  throw new Error('No se pudo subir '+file.name+'. Probá de nuevo.');
+}
+async function muEnviar(){
+  const d=MU.d,clave=MU.f.map(f=>f.nombre+f.file.size+f.file.lastModified).join('|');
+  // Si se reintenta con los mismos PDF, sigue donde quedó y no se duplica
+  if(MU.envio?.clave!==clave||Date.now()-MU.envio.desde>36e5){
+    const archivos=[];for(const f of MU.f)archivos.push({nombre:f.nombre,huella:await bjHuella(f.file)});
+    const r=await pedir('fact_link_preparar',{p_codigo:CODIGO,p_archivos:archivos});
+    MU.envio={clave,desde:Date.now(),id:r.envio,archivos:r.archivos,listos:0};
+  }
+  const e=MU.envio;
+  while(e.listos<MU.f.length){avance(`Subiendo ${e.listos+1} de ${MU.f.length}…`);await subir(e.archivos[e.listos].ruta,MU.f[e.listos].file);e.listos++;}
+  avance('Enviando…');
+  const personas=(MU.dos?['','2']:['']).map(n=>({nombre:d['nombre'+n],documento:d['documento'+n],condicion_iva:d['condicion_iva'+n],direccion:d['direccion'+n],mail:d['mail'+n]}));
+  const r=await pedir('fact_link_enviar',{p_codigo:CODIGO,p_envio:e.id,p_datos:{venta:d.venta,moneda:d.moneda,forma_pago:d.forma_pago,observaciones:d.observaciones,reparto:MU.dos?d.reparto:'',personas}});
+  const copia={agencia:AG,numero:bjNro(r),fecha:bjFecha(r.creado),d:{...d},dos:MU.dos,pdf:MU.f.map(f=>f.nombre)};
+  limpiar();MU.enviado=copia;
+}
+const limpiar=()=>Object.assign(MU,{dos:false,d:muVacio(),f:[],enviado:null,envio:null});
+function avance(t){MU.enviando=t;const b=caja.querySelector('.pie button');if(b)b.textContent=t;}
+const ACC={
+  mudos(b){MU.dos=!!b.dataset.k;bjDibujar();},muotra(){limpiar();bjDibujar();scrollTo(0,0);},
+  muelegir(){document.getElementById('mu-arch').click();},muquitar(b){MU.f.splice(+b.dataset.i,1);bjDibujar();},
+  mupdf(){const e=MU.enviado,u=URL.createObjectURL(muPdf(e)),a=document.createElement('a');a.href=u;a.download=`Solicitud ${e.numero} - ${e.d.nombre}`.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bj]');if(b&&!MU.enviando)ACC[b.dataset.bj]?.(b);});
+['input','change'].forEach(v=>caja.addEventListener(v,e=>{
+  const t=e.target;if(t.id==='mu-arch'){if(v==='change'){const f=[...t.files];t.value='';muSumar(f);}return;}
+  const k=t.id.slice(3);if(k in MU.d)MU.d[k]=t.value;
+}));
+document.addEventListener('submit',async e=>{
+  e.preventDefault();if(MU.enviando)return;
+  if(!MU.f.length){toast('Adjuntá al menos una factura');return;}
+  if(MU.f.length>30){toast('Se pueden adjuntar hasta 30 facturas por vez');return;}
+  MU.enviando='Enviando…';bjDibujar();caja.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true);
+  document.getElementById('toast').classList.remove('show');
+  try{await muEnviar();scrollTo(0,0);}catch(x){toast(x.message||x,9000);}
+  MU.enviando='';bjDibujar();
+});
+['dragover','dragleave','drop'].forEach(v=>document.addEventListener(v,e=>{
+  if(v!=='dragleave')e.preventDefault();
+  const d=e.target.closest?.('#mu-drop');if(!d||MU.enviando)return;d.classList.toggle('on',v==='dragover');if(v==='drop')muSumar([...e.dataTransfer.files]);
+}));
+addEventListener('beforeunload',e=>{if(MU.enviando||(!MU.enviado&&(MU.f.length||MU.d.nombre)))e.preventDefault();});
+addEventListener('hashchange',()=>location.reload());
+(async()=>{
+  try{AG=CODIGO?await pedir('fact_link_ver',{p_codigo:CODIGO}):'';}
+  catch(e){mensaje('No pudimos abrir el formulario','Revisá tu conexión y volvé a cargar la página.');return;}
+  if(!AG){mensaje('Este link no funciona','Puede estar incompleto o haber cambiado. Pedinos el link nuevo por WhatsApp.');return;}
+  bjDibujar();
+})();
+</script>
+</body>
+</html>

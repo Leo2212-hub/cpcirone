@@ -269,6 +269,7 @@ textarea{height:80px;resize:vertical}
     </div>
     <div class="content">
       <div class="section active" id="s-inicio">
+        <div id="alert-calendario"></div>
         <div class="stats-grid" id="dash-stats"></div>
 
         <!-- KANBAN RECORDATORIOS -->
@@ -1804,7 +1805,7 @@ textarea{height:80px;resize:vertical}
   <div class="modal">
     <div class="modal-title" id="mia-title">Vencimientos AFIP</div>
     <div id="mia-sub" style="font-size:13px;color:var(--text2);margin-bottom:1rem"></div>
-    <div class="alert alert-afip" style="margin-bottom:1rem;font-size:12px">Seleccioná las tareas a agregar. Fechas según calendario AFIP 2026.</div>
+    <div class="alert alert-afip" style="margin-bottom:1rem;font-size:12px">Seleccioná las tareas a agregar. Fechas según el calendario cargado en el sistema.</div>
     <div class="sugs-list" id="sugs-list"></div>
     <div class="modal-footer"><button class="btn" onclick="closeModal('modal-import-afip')">Cancelar</button><button class="btn btn-afip" onclick="importarSugeridas()">Importar seleccionadas</button></div>
   </div>
@@ -2108,7 +2109,17 @@ const MESES=['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto
 
 function termCuit(cuit){const c=(cuit||'').replace(/\D/g,'');return c.length>=11?parseInt(c[c.length-1]):null;}
 function getAfip(key,mes,term){const t=AFIP[key];return(t&&t[mes]&&term!==null)?t[mes][term]||null:null;}
-function generarSugs(cliente,mes){
+// Busca la fecha que VENCE en ese mes y año, sin importar si la tabla está cargada
+// por período o por mes de vencimiento. Si ese año no está cargado, devuelve null.
+function getAfipVence(key,anio,mes,term){
+  const t=AFIP[key];if(!t||term===null)return null;
+  const pref=`${anio}-${String(mes).padStart(2,'0')}-`;
+  for(const m of Object.keys(t)){const f=t[m][term];if(f&&f.startsWith(pref))return f;}
+  return null;
+}
+function calendarioCargado(anio,mes){return !!getAfipVence('IVA_RI',anio,mes,0)&&!!getAfipVence('MONO',anio,mes,0);}
+// mes = mes en que VENCE la obligación (1 a 12)
+function generarSugs(cliente,mes,anio=new Date().getFullYear()){
   const t=termCuit(cliente.cuit),cat=cliente.categoria,s=[];
   const iibb=cliente.iibb_regimen||'';
   const esAgRet=!!(cliente.agente_retencion);
@@ -2117,40 +2128,40 @@ function generarSugs(cliente,mes){
 
   // ── ARCA / AFIP ────────────────────────────────────
   if(cat==='Responsable Inscripto'){
-    const f1=getAfip('IVA_RI',mes,t);if(f1)s.push({tipo:'IVA mensual',fecha:f1,org:'ARCA',anual:false});
+    const f1=getAfipVence('IVA_RI',anio,mes,t);if(f1)s.push({tipo:'IVA mensual',fecha:f1,org:'ARCA',anual:false});
     if(mes===6){
-      const f3=getAfip('GANANCIAS_ANUAL',mes,t);if(f3)s.push({tipo:'Ganancias — DDJJ Anual',fecha:f3,org:'ARCA',anual:true});
-      const f4=getAfip('BIENES_ANUAL',mes,t);if(f4)s.push({tipo:'Bienes Personales — DDJJ Anual',fecha:f4,org:'ARCA',anual:true});
+      const f3=getAfipVence('GANANCIAS_ANUAL',anio,mes,t);if(f3)s.push({tipo:'Ganancias — DDJJ Anual',fecha:f3,org:'ARCA',anual:true});
+      const f4=getAfipVence('BIENES_ANUAL',anio,mes,t);if(f4)s.push({tipo:'Bienes Personales — DDJJ Anual',fecha:f4,org:'ARCA',anual:true});
     }
     if(mes===5){
-      const f5=getAfip('GANANCIAS_PJ_ANUAL',mes,t);if(f5)s.push({tipo:'Ganancias PJ — DDJJ Anual',fecha:f5,org:'ARCA',anual:true});
+      const f5=getAfipVence('GANANCIAS_PJ_ANUAL',anio,mes,t);if(f5)s.push({tipo:'Ganancias PJ — DDJJ Anual',fecha:f5,org:'ARCA',anual:true});
     }
   }else if(cat==='Monotributo'){
-    const f1=getAfip('MONO',mes,t);if(f1)s.push({tipo:'Monotributo',fecha:f1,org:'ARCA',anual:false});
+    const f1=getAfipVence('MONO',anio,mes,t);if(f1)s.push({tipo:'Monotributo',fecha:f1,org:'ARCA',anual:false});
   }
 
   // ── IIBB mensual según régimen ─────────────────────
   if(iibb==='local'||iibb==='cm'){
-    const f2=getAfip('IIBB',mes,t);
+    const f2=getAfipVence('IIBB',anio,mes,t);
     if(f2){
       const label=iibb==='cm'?'IIBB — Convenio Multilateral':'IIBB — Local';
       s.push({tipo:label,fecha:f2,org:'ARBA',anual:false});
     }
   }else if(iibb==='simplificado'){
-    const f2=getAfip('IIBB',mes,t);
+    const f2=getAfipVence('IIBB',anio,mes,t);
     if(f2)s.push({tipo:'IIBB — Régimen Simplificado',fecha:f2,org:'ARBA',anual:false});
   }
 
   // ── IIBB DDJJ Anual ────────────────────────────────
   if(iibb==='local'||iibb==='simplificado'){
     if(mes===4){
-      const fa=getAfip('IIBB_ARBA_ANUAL',mes,t);
+      const fa=getAfipVence('IIBB_ARBA_ANUAL',anio,mes,t);
       if(fa)s.push({tipo:'IIBB — DDJJ Anual ARBA',fecha:fa,org:'ARBA',anual:true});
     }
   }
   if(iibb==='cm'){
     if(mes===6){
-      const fa=getAfip('IIBB_CM_ANUAL',mes,t);
+      const fa=getAfipVence('IIBB_CM_ANUAL',anio,mes,t);
       if(fa)s.push({tipo:'IIBB — DDJJ Anual Conv. Multilateral',fecha:fa,org:'COMARB',anual:true});
     }
   }
@@ -2158,18 +2169,18 @@ function generarSugs(cliente,mes){
   // ── Agente de retención SICORE (Ganancias — ARCA) ──
   // Vence días 9/10/11 del mes siguiente según terminación CUIT
   if(esAgRet){
-    const f=getAfip('SICORE',mes,t);
+    const f=getAfipVence('SICORE',anio,mes,t);
     if(f)s.push({tipo:'SICORE — Retención Ganancias',fecha:f,org:'ARCA',anual:false});
   }
   // ── Agente de percepción Ganancias SICORE (ARCA) ───
   const esAgPercGan=!!(cliente.agente_percepcion_ganancias);
   if(esAgPercGan){
-    const f=getAfip('SICORE',mes,t);
+    const f=getAfipVence('SICORE',anio,mes,t);
     if(f)s.push({tipo:'SICORE — Percepción Ganancias',fecha:f,org:'ARCA',anual:false});
   }
   // ── Agente de percepción IIBB (ARBA) ───────────────
   if(esAgPerc){
-    const f=getAfip('IIBB',mes,t);
+    const f=getAfipVence('IIBB',anio,mes,t);
     if(f)s.push({tipo:'IIBB — Agente de percepción',fecha:f,org:'ARBA',anual:false});
   }
 
@@ -2309,6 +2320,7 @@ async function loadAll(){
     ]), 12000, 'Tiempo de carga agotado');
     db.clientes  = r1.data || [];
     db.vencimientos = r2.data || [];
+    db.vencimientosOk = !r2.error;
     db.cobros    = r3.data || [];
     db.accesos   = r4.data || [];
 
@@ -2357,17 +2369,17 @@ function showApp(){
 
 async function autoGenerarVencimientosSilencioso(){
   try {
+    if(!db.vencimientosOk) return; // si no se pudieron leer las tareas, no generar duplicados
     const hoy   = new Date();
-    const mes   = hoy.getMonth();
+    const mes   = hoy.getMonth()+1;
     const anio  = hoy.getFullYear();
     const clientes = db.clientes.filter(c=>c.estado==='Activo');
-    const nuevos=[], paresAGenerar=[];
+    const nuevos=[];
 
     clientes.forEach(c=>{
       const t=termCuit(c.cuit||'');
       if(t===null) return;
-      generarSugs(c,mes).forEach(s=>{
-        paresAGenerar.push({cliente_id:c.id,tipo:s.tipo,fecha:s.fecha});
+      generarSugs(c,mes,anio).forEach(s=>{
         const existe=db.vencimientos.some(v=>v.cliente_id===c.id&&v.tipo===s.tipo&&v.fecha===s.fecha);
         if(!existe) nuevos.push({
           cliente_id:c.id,tipo:s.tipo,fecha:s.fecha,
@@ -2377,21 +2389,7 @@ async function autoGenerarVencimientosSilencioso(){
       });
     });
 
-    // Borrar pendientes viejos del mismo tipo/cliente
-    const tiposEnJuego=[...new Set(paresAGenerar.map(p=>p.tipo))];
-    const clientesEnJuego=[...new Set(paresAGenerar.map(p=>p.cliente_id))];
-    const aEliminar=db.vencimientos.filter(v=>
-      v.estado!=='completado'&&
-      clientesEnJuego.includes(v.cliente_id)&&
-      tiposEnJuego.includes(v.tipo)&&
-      !paresAGenerar.some(p=>p.cliente_id===v.cliente_id&&p.tipo===v.tipo&&p.fecha===v.fecha)
-    );
-    if(aEliminar.length){
-      const ids=aEliminar.map(v=>v.id);
-      await sb.from('vencimientos').delete().in('id',ids);
-      db.vencimientos=db.vencimientos.filter(v=>!ids.includes(v.id));
-    }
-
+    // Nunca se borran tareas anteriores: siguen visibles hasta que alguien las complete o elimine.
     if(nuevos.length){
       const res=await sb.from('vencimientos').insert(nuevos).select();
       if(!res.error){ db.vencimientos.push(...res.data); renderVencimientos(); renderAll(); }
@@ -2704,7 +2702,7 @@ function filtrarVencRango(rango, el){
 
 async function autoGenerarVencimientos(){
   const hoy   = new Date();
-  const mes   = hoy.getMonth();
+  const mes   = hoy.getMonth()+1;
   const anio  = hoy.getFullYear();
   const btn   = event.currentTarget;
   btn.disabled = true; btn.textContent = 'Generando...';
@@ -2712,14 +2710,12 @@ async function autoGenerarVencimientos(){
 
   const clientes = db.clientes.filter(c=>c.estado==='Activo');
   const nuevos   = [];
-  const paresAGenerar = [];
 
   clientes.forEach(c=>{
     const t = termCuit(c.cuit||'');
     if(t===null) return;
-    const sugs = generarSugs(c, mes);
+    const sugs = generarSugs(c, mes, anio);
     sugs.forEach(s=>{
-      paresAGenerar.push({cliente_id:c.id, tipo:s.tipo, fecha:s.fecha});
       const existe = db.vencimientos.some(v=>v.cliente_id===c.id&&v.tipo===s.tipo&&v.fecha===s.fecha);
       if(!existe) nuevos.push({
         cliente_id:c.id, tipo:s.tipo, fecha:s.fecha,
@@ -2728,22 +2724,6 @@ async function autoGenerarVencimientos(){
       });
     });
   });
-
-  // Eliminar pendientes anteriores del mismo tipo/cliente que no coincidan en fecha
-  const tiposEnJuego    = [...new Set(paresAGenerar.map(p=>p.tipo))];
-  const clientesEnJuego = [...new Set(paresAGenerar.map(p=>p.cliente_id))];
-  const pendientesABorrar = db.vencimientos.filter(v=>
-    v.estado!=='completado' &&
-    clientesEnJuego.includes(v.cliente_id) &&
-    tiposEnJuego.includes(v.tipo) &&
-    !paresAGenerar.some(p=>p.cliente_id===v.cliente_id&&p.tipo===v.tipo&&p.fecha===v.fecha)
-  );
-
-  if(pendientesABorrar.length){
-    const ids = pendientesABorrar.map(v=>v.id);
-    await sb.from('vencimientos').delete().in('id',ids);
-    db.vencimientos = db.vencimientos.filter(v=>!ids.includes(v.id));
-  }
 
   let insertados = 0;
   if(nuevos.length){
@@ -3727,8 +3707,8 @@ function abrirImportAfipDirecto(clienteId){
   if(term===null){toast('Completá el CUIT del cliente primero');return;}
   sugsImportar=generarSugs(c,mes);sugsClienteId=clienteId;
   document.getElementById('mia-title').textContent=`Vencimientos AFIP — ${c.nombre}`;
-  document.getElementById('mia-sub').textContent=`${MESES[mes]} 2026 · CUIT: ${c.cuit} (term. ${term}) · ${c.categoria}`;
-  if(!sugsImportar.length){document.getElementById('sugs-list').innerHTML='<div class="empty"><p>No hay vencimientos AFIP para esta categoría y mes.</p></div>';}
+  document.getElementById('mia-sub').textContent=`${MESES[mes]} ${new Date().getFullYear()} · CUIT: ${c.cuit} (term. ${term}) · ${c.categoria}`;
+  if(!sugsImportar.length){document.getElementById('sugs-list').innerHTML='<div class="empty"><p>'+(calendarioCargado(new Date().getFullYear(),mes)?'No hay vencimientos AFIP para esta categoría y mes.':'El calendario de '+new Date().getFullYear()+' todavía no está cargado.')+'</p></div>';}
   else{
     document.getElementById('sugs-list').innerHTML=sugsImportar.map((s,i)=>{
       const existe=db.vencimientos.some(v=>v.cliente_id===clienteId&&v.tipo===s.tipo&&v.fecha===s.fecha);
@@ -3745,7 +3725,7 @@ async function importarSugeridas(){
   const nuevos=[];
   sugsImportar.forEach((s,i)=>{
     const cb=document.getElementById('sug-'+i);
-    if(cb&&!cb.disabled&&cb.checked)nuevos.push({cliente_id:sugsClienteId,tipo:s.tipo,fecha:s.fecha,estado:'pendiente',responsable:'',notas:`Importado desde calendario ${s.org||'ARCA'} 2026`,origen:'afip',created_by:currentUser.id,user_id:currentUser.id});
+    if(cb&&!cb.disabled&&cb.checked)nuevos.push({cliente_id:sugsClienteId,tipo:s.tipo,fecha:s.fecha,estado:'pendiente',responsable:'',notas:`Importado desde calendario ${s.org||'ARCA'} ${s.fecha.slice(0,4)}`,origen:'afip',created_by:currentUser.id,user_id:currentUser.id});
   });
   if(!nuevos.length){toast('No seleccionaste ningún vencimiento');return;}
   setSyncing(true);
@@ -4355,7 +4335,7 @@ function renderImportTareaClientes(){
   // Build rows with fecha and "ya existe" check
   const rows=candidatos.map(c=>{
     const t=termCuit(c.cuit||'');
-    const fecha=t!==null?getAfip(cfg.afipKey,mes,t):null;
+    const fecha=t!==null?getAfipVence(cfg.afipKey,new Date().getFullYear(),mes,t):null;
     const existe=fecha&&db.vencimientos.some(v=>v.cliente_id===c.id&&v.tipo===tipo&&v.fecha===fecha);
     return{c,t,fecha,existe};
   }).filter(r=>r.fecha); // solo los que tienen fecha (CUIT completo)
@@ -4396,11 +4376,11 @@ async function ejecutarImportTarea(){
     const cb=document.getElementById(`mit-cb-${i}`);
     if(!cb||cb.disabled||!cb.checked)return;
     const t=termCuit(c.cuit||'');
-    const fecha=t!==null?getAfip(cfg.afipKey,mes,t):null;
+    const fecha=t!==null?getAfipVence(cfg.afipKey,new Date().getFullYear(),mes,t):null;
     if(!fecha)return;
     const existe=db.vencimientos.some(v=>v.cliente_id===c.id&&v.tipo===tipo&&v.fecha===fecha);
     if(existe)return;
-    nuevos.push({cliente_id:c.id,tipo,fecha,estado:'pendiente',responsable:'',notas:`Importado en lote — ${MESES[mes]} 2026`,origen:'afip',created_by:currentUser.id,user_id:currentUser.id});
+    nuevos.push({cliente_id:c.id,tipo,fecha,estado:'pendiente',responsable:'',notas:`Importado en lote — ${MESES[mes]} ${fecha.slice(0,4)}`,origen:'afip',created_by:currentUser.id,user_id:currentUser.id});
   });
 
   if(!nuevos.length){toast('No hay vencimientos nuevos para importar');return;}
@@ -4447,21 +4427,9 @@ function previsualizarMesCompleto(){
   const nuevas=todas.filter(x=>!x.existe);
   const yaExisten=todas.filter(x=>x.existe).length;
 
-  // Calcular cuántos pendientes anteriores se van a reemplazar
-  const tiposEnJuego=[...new Set(todas.map(x=>x.tipo))];
-  const clientesEnJuego=[...new Set(todas.map(x=>x.cliente.id))];
-  const paresNuevos=todas.map(x=>({cliente_id:x.cliente.id,tipo:x.tipo,fecha:x.fecha}));
-  const pendientesAReemplazar=db.vencimientos.filter(v=>
-    v.estado!=='completado'&&
-    clientesEnJuego.includes(v.cliente_id)&&
-    tiposEnJuego.includes(v.tipo)&&
-    !paresNuevos.some(p=>p.cliente_id===v.cliente_id&&p.tipo===v.tipo&&p.fecha===v.fecha)
-  ).length;
-
   // Resumen header
   document.getElementById('mmc-resumen-header').innerHTML=
-    `<strong>${nuevas.length}</strong> tareas nuevas · <span style="color:var(--text3)">${yaExisten} ya cargadas (se omiten)</span> · <span style="color:var(--text3)">${clientes.length} clientes activos</span>`+
-    (pendientesAReemplazar>0?` · <span style="color:var(--warn)">⚠ ${pendientesAReemplazar} pendiente${pendientesAReemplazar>1?'s':''} anterior${pendientesAReemplazar>1?'es':''} se reemplazará${pendientesAReemplazar>1?'n':''}</span>`:'');
+    `<strong>${nuevas.length}</strong> tareas nuevas · <span style="color:var(--text3)">${yaExisten} ya cargadas (se omiten)</span> · <span style="color:var(--text3)">${clientes.length} clientes activos</span>`;
   document.getElementById('mmc-count').textContent=`(${nuevas.length})`;
 
   // Aviso sin CUIT
@@ -4510,55 +4478,30 @@ async function ejecutarMesCompleto(){
   const mes=parseInt(document.getElementById('mmc-mes').value);
   const clientes=db.clientes.filter(c=>c.estado==='Activo');
   const nuevos=[];
-  // Rastrear qué pares cliente+tipo vamos a generar
-  const paresAGenerar=[];
 
   clientes.forEach(c=>{
     const t=termCuit(c.cuit||'');
     if(t===null)return;
     const sugs=generarSugs(c,mes);
     sugs.forEach(s=>{
-      paresAGenerar.push({cliente_id:c.id,tipo:s.tipo,fecha:s.fecha});
       // Solo agregar si no existe exactamente esa fecha ya
       const existeExacto=db.vencimientos.some(v=>v.cliente_id===c.id&&v.tipo===s.tipo&&v.fecha===s.fecha);
       if(!existeExacto)nuevos.push({
         cliente_id:c.id,tipo:s.tipo,fecha:s.fecha,
         estado:'pendiente',responsable:'',
-        notas:`Generado mes completo — ${MESES[mes]} 2026`,
+        notas:`Generado mes completo — ${MESES[mes]} ${s.fecha.slice(0,4)}`,
         origen:'afip',created_by:currentUser.id,user_id:currentUser.id
       });
     });
   });
 
-  if(!nuevos.length&&!paresAGenerar.length){toast('No hay vencimientos para generar');return;}
+  if(!nuevos.length){toast('No hay vencimientos para generar');return;}
 
   const btn=document.getElementById('btn-generar-mes');
   btn.disabled=true;btn.textContent='Generando...';
   setSyncing(true);
 
-  // ── Paso 1: eliminar pendientes del mismo tipo/cliente que NO coincidan en fecha ──
-  // (son de meses anteriores no completados — se reemplazan por los nuevos)
-  const tiposEnJuego=[...new Set(paresAGenerar.map(p=>p.tipo))];
-  const clientesEnJuego=[...new Set(paresAGenerar.map(p=>p.cliente_id))];
-
-  const pendientesABorrar=db.vencimientos.filter(v=>
-    v.estado!=='completado' &&               // ← nunca tocar completados
-    clientesEnJuego.includes(v.cliente_id) &&
-    tiposEnJuego.includes(v.tipo) &&
-    !paresAGenerar.some(p=>p.cliente_id===v.cliente_id&&p.tipo===v.tipo&&p.fecha===v.fecha)
-  );
-
-  if(pendientesABorrar.length){
-    const idsBorrar=pendientesABorrar.map(v=>v.id);
-    const resDel=await sb.from('vencimientos').delete().in('id',idsBorrar);
-    if(resDel.error){
-      setSyncing(false);btn.disabled=false;btn.textContent='Generar todas las tareas';
-      toast('Error al limpiar pendientes anteriores: '+resDel.error.message);return;
-    }
-    db.vencimientos=db.vencimientos.filter(v=>!idsBorrar.includes(v.id));
-  }
-
-  // ── Paso 2: insertar los nuevos ──
+  // Insertar los nuevos (no se borra ninguna tarea anterior)
   let insertados=0;
   if(nuevos.length){
     const loteSize=50;
@@ -4574,8 +4517,7 @@ async function ejecutarMesCompleto(){
   setSyncing(false);
   btn.disabled=false;btn.textContent='Generar todas las tareas';
 
-  const msgBorrados=pendientesABorrar.length?` · ${pendientesABorrar.length} pendiente${pendientesABorrar.length>1?'s':''} anterior${pendientesABorrar.length>1?'es':''} reemplazado${pendientesABorrar.length>1?'s':''}`:'' ;
-  toast(`✅ ${insertados} vencimiento${insertados>1?'s':''} generado${insertados>1?'s':''} para ${MESES[mes]}${msgBorrados}`);
+  toast(`✅ ${insertados} vencimiento${insertados>1?'s':''} generado${insertados>1?'s':''} para ${MESES[mes]}`);
   closeModal('modal-mes-completo');
   renderVencimientos();
   renderAll();
@@ -4860,7 +4802,14 @@ function renderFichaAccesos(){
 // ═══════════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════════
+function renderAvisoCalendario(){
+  const el=document.getElementById('alert-calendario');if(!el)return;
+  const h=new Date(),prox=new Date(h.getFullYear(),h.getMonth()+1,1);
+  const falta=[h,prox].find(d=>!calendarioCargado(d.getFullYear(),d.getMonth()+1));
+  el.innerHTML=falta?`<div class="alert alert-danger">⚠ Falta cargar el calendario de vencimientos ${falta.getFullYear()}. Desde ${MESES[falta.getMonth()+1].toLowerCase()} no se generarán todas las tareas automáticas: cargalas a mano hasta actualizarlo.</div>`:'';
+}
 function renderDashboard(){
+  renderAvisoCalendario();
   recRender();
   const pendVenc=db.vencimientos.filter(v=>v.estado!=='completado'&&daysTo(v.fecha)<=7).length;
   const pendCob=db.cobros.filter(c=>c.estado==='pendiente').reduce((s,c)=>s+Number(c.importe||0),0);
@@ -4921,78 +4870,8 @@ function renderAll(){
 // Enter en login
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementById('setup-screen').classList.contains('show'))authAction();});
 
-/*
- ═══════════════════════════════════════════════════════════════════
- SQL PARA EJECUTAR EN SUPABASE (Dashboard → SQL Editor)
- ═══════════════════════════════════════════════════════════════════
- Para que AMBOS usuarios vean todos los datos, ejecutá este SQL:
-
- -- 1. ACCESOS: todos los usuarios autenticados pueden ver y editar
- DROP POLICY IF EXISTS "accesos_select" ON accesos;
- DROP POLICY IF EXISTS "accesos_insert" ON accesos;
- DROP POLICY IF EXISTS "accesos_update" ON accesos;
- DROP POLICY IF EXISTS "accesos_delete" ON accesos;
- CREATE POLICY "accesos_select" ON accesos FOR SELECT TO authenticated USING (true);
- CREATE POLICY "accesos_insert" ON accesos FOR INSERT TO authenticated WITH CHECK (true);
- CREATE POLICY "accesos_update" ON accesos FOR UPDATE TO authenticated USING (true);
- CREATE POLICY "accesos_delete" ON accesos FOR DELETE TO authenticated USING (true);
-
- -- 2. CLIENTES (ídem, por si también tiene restricción)
- DROP POLICY IF EXISTS "clientes_select" ON clientes;
- DROP POLICY IF EXISTS "clientes_insert" ON clientes;
- DROP POLICY IF EXISTS "clientes_update" ON clientes;
- DROP POLICY IF EXISTS "clientes_delete" ON clientes;
- CREATE POLICY "clientes_select" ON clientes FOR SELECT TO authenticated USING (true);
- CREATE POLICY "clientes_insert" ON clientes FOR INSERT TO authenticated WITH CHECK (true);
- CREATE POLICY "clientes_update" ON clientes FOR UPDATE TO authenticated USING (true);
- CREATE POLICY "clientes_delete" ON clientes FOR DELETE TO authenticated USING (true);
-
- -- 3. VENCIMIENTOS
- DROP POLICY IF EXISTS "vencimientos_select" ON vencimientos;
- DROP POLICY IF EXISTS "vencimientos_insert" ON vencimientos;
- DROP POLICY IF EXISTS "vencimientos_update" ON vencimientos;
- DROP POLICY IF EXISTS "vencimientos_delete" ON vencimientos;
- CREATE POLICY "vencimientos_select" ON vencimientos FOR SELECT TO authenticated USING (true);
- CREATE POLICY "vencimientos_insert" ON vencimientos FOR INSERT TO authenticated WITH CHECK (true);
- CREATE POLICY "vencimientos_update" ON vencimientos FOR UPDATE TO authenticated USING (true);
- CREATE POLICY "vencimientos_delete" ON vencimientos FOR DELETE TO authenticated USING (true);
-
- -- 4. COBROS
- DROP POLICY IF EXISTS "cobros_select" ON cobros;
- DROP POLICY IF EXISTS "cobros_insert" ON cobros;
- DROP POLICY IF EXISTS "cobros_update" ON cobros;
- DROP POLICY IF EXISTS "cobros_delete" ON cobros;
- CREATE POLICY "cobros_select" ON cobros FOR SELECT TO authenticated USING (true);
- CREATE POLICY "cobros_insert" ON cobros FOR INSERT TO authenticated WITH CHECK (true);
- CREATE POLICY "cobros_update" ON cobros FOR UPDATE TO authenticated USING (true);
- CREATE POLICY "cobros_delete" ON cobros FOR DELETE TO authenticated USING (true);
-
- -- 5. (Opcional) Tabla de perfiles para mostrar "cargado por" en accesos
- CREATE TABLE IF NOT EXISTS user_profiles (
-   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-   name TEXT,
-   updated_at TIMESTAMPTZ DEFAULT now()
- );
- ALTER TABLE user_profiles ENABLE ROW LEVEL SECURITY;
- CREATE POLICY "profiles_select" ON user_profiles FOR SELECT TO authenticated USING (true);
- CREATE POLICY "profiles_upsert" ON user_profiles FOR INSERT TO authenticated WITH CHECK (auth.uid() = id);
- CREATE POLICY "profiles_update" ON user_profiles FOR UPDATE TO authenticated USING (auth.uid() = id);
-
- -- 6. (Opcional) Trigger para auto-crear perfil al registrarse
- CREATE OR REPLACE FUNCTION public.handle_new_user()
- RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$
- BEGIN
-   INSERT INTO public.user_profiles (id, name)
-   VALUES (new.id, COALESCE(new.raw_user_meta_data->>'name', split_part(new.email,'@',1)));
-   RETURN new;
- END;
- $$;
- DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
- CREATE TRIGGER on_auth_user_created
-   AFTER INSERT ON auth.users
-   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
- ═══════════════════════════════════════════════════════════════════
-*/
+// Permisos de Supabase: cada usuario accede solo a sus propias filas (user_id = auth.uid()).
+// No usar reglas USING (true): permiten que cualquier cuenta registrada lea y edite todo.
 
 // ═══════════════════════════════════════════════════════════════════
 // MÓDULO DDJJ GANANCIAS — Ley 20.628 y modificatorias

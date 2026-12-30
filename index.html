@@ -383,9 +383,10 @@ textarea{height:80px;resize:vertical}
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px" id="ficha-badges-extra"></div>
             </div>
-            <div style="display:flex;gap:8px;flex-shrink:0">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn btn-sm" onclick="editarClienteFicha()">✏️ Editar</button>
               <button class="btn btn-afip btn-sm" onclick="importarAfipFicha()">+ Vencimientos AFIP</button>
+              <button class="btn btn-primary btn-sm" onclick="abrirCalCliente(fichaClienteId)">📅 Calendario para enviar</button>
             </div>
           </div>
           <div id="ficha-notas-h" style="margin-top:1rem;padding:10px 12px;background:var(--bg);border-radius:var(--radius);font-size:13px;color:var(--text2);display:none"></div>
@@ -454,6 +455,9 @@ textarea{height:80px;resize:vertical}
                 <option>SICORE — Percepción Ganancias</option>
                 <option>Autónomos</option>
                 <option>Cargas Sociales F.931</option>
+                <option>Anticipo Ganancias</option>
+                <option>Pago IVA diferido</option>
+                <option>Tasa Seguridad e Higiene</option>
                 <option>Otro</option>
               </optgroup>
               <optgroup label="── Anuales ──">
@@ -545,6 +549,7 @@ textarea{height:80px;resize:vertical}
             <button class="tab" id="afip-grupo-anual" onclick="setAfipGrupo('anual',this)">📆 Anuales</button>
           </div>
           <div style="display:flex;gap:8px;align-items:center">
+            <select id="afip-anio" onchange="renderAfipTab()" style="width:auto;font-size:12px" title="Año de vencimiento"></select>
             <select id="afip-term" onchange="renderAfipTab()" style="width:auto;font-size:12px">
               <option value="0">Term. 0</option><option value="1">Term. 1</option><option value="2">Term. 2</option>
               <option value="3">Term. 3</option><option value="4">Term. 4</option><option value="5" selected>Term. 5</option>
@@ -885,6 +890,7 @@ textarea{height:80px;resize:vertical}
               <div style="display:flex;gap:8px;align-items:center">
                 <input type="file" id="gan-input-compras" accept=".xlsx,.xls" multiple style="display:none" onchange="ganImportarCompras(this)">
                 <button class="btn btn-sm" onclick="document.getElementById('gan-input-compras').click()">📂 Importar Excel(s)</button>
+                <button class="btn btn-sm" onclick="ganAutoClasificarTodas()" title="Sugiere una clasificación por palabras del proveedor. Revisala siempre.">✨ Sugerir clasificación</button>
                 <button class="btn btn-sm btn-primary" onclick="ganAgregarCompra()">+ Agregar fila</button>
               </div>
             </div>
@@ -1361,6 +1367,8 @@ textarea{height:80px;resize:vertical}
                   <div style="font-size:11px;font-weight:600;color:var(--text3);margin-bottom:.5rem;text-transform:uppercase;letter-spacing:.05em">Contraste con ganancia declarada</div>
                   <div style="font-size:13px;display:flex;flex-direction:column;gap:6px">
                     <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Base imponible (DDJJ)</span><span id="pat-r-base">$0</span></div>
+                    <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">(+) Ingresos no alcanzados</span><span id="pat-r-noalc">$0</span></div>
+                    <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">(−) Incrementos justificados</span><span id="pat-r-just">$0</span></div>
                     <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">(−) Renta consumida + Ahorro</span><span id="pat-r-rca">$0</span></div>
                     <div style="display:flex;justify-content:space-between;font-weight:700;border-top:2px solid var(--border);padding-top:6px" id="pat-r-diferencia-row">
                       <span>Diferencia</span><span id="pat-r-dif">$0</span>
@@ -1611,6 +1619,34 @@ textarea{height:80px;resize:vertical}
 <!-- MODALES -->
 
 <!-- Modal: Historial recordatorios -->
+<div class="modal-bg" id="modal-cal-cliente">
+  <div class="modal" style="width:1080px">
+    <div class="modal-title">Calendario para enviar</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:1rem">
+      <strong id="calc-cliente" style="margin-right:auto"></strong>
+      <select id="calc-modelo" onchange="try{localStorage.setItem('cal_cliente_modelo',this.value)}catch(e){}calCliDibujar()" style="width:auto;font-size:13px" title="Modelo">
+        <option value="mes">Modelo mes completo</option><option value="lista">Modelo lista (WhatsApp)</option>
+      </select>
+      <select id="calc-mes" onchange="calCliArmar()" style="width:auto;font-size:13px"></select>
+      <select id="calc-anio" onchange="calCliArmar()" style="width:auto;font-size:13px"></select>
+    </div>
+    <div id="calc-avisos"></div>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:.5rem">Marcá lo que querés mostrar. El importe es opcional. Los cambios de acá no modifican las tareas del sistema.</div>
+    <div id="calc-filas" style="display:flex;flex-direction:column;gap:6px"></div>
+    <div style="display:flex;gap:8px;margin:.75rem 0">
+      <button class="btn btn-sm" onclick="calCliAgregar()">+ Agregar vencimiento</button>
+      <button class="btn btn-sm" onclick="calCliRestablecer()">Restablecer</button>
+    </div>
+    <label class="form-label">Notas para el cliente (una por línea)</label>
+    <textarea id="calc-notas" rows="2" oninput="calCliCambio()"></textarea>
+    <div style="margin-top:1rem;text-align:center"><canvas id="calc-canvas" style="max-width:100%;border:1px solid var(--border)"></canvas></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-cal-cliente')">Cerrar</button>
+      <button class="btn" onclick="calCliCopiar()">Copiar imagen</button>
+      <button class="btn btn-primary" onclick="calCliDescargar()">⬇ Descargar imagen</button>
+    </div>
+  </div>
+</div>
 <div class="modal-bg" id="modal-rec-historial">
   <div class="modal" style="max-width:500px">
     <div class="modal-header">
@@ -1775,7 +1811,31 @@ textarea{height:80px;resize:vertical}
     <div class="modal-title" id="mv-title">Nueva tarea</div>
     <div class="form-grid">
       <div class="form-row"><label class="form-label">Cliente *</label><select id="mv-cliente"></select></div>
-      <div class="form-row"><label class="form-label">Tipo *</label><select id="mv-tipo"><option>IVA mensual</option><option>Ganancias</option><option>Ingresos Brutos</option><option>Balance anual</option><option>Monotributo</option><option>Otro</option></select></div>
+      <div class="form-row"><label class="form-label">Tipo *</label><select id="mv-tipo"><optgroup label="── Mensuales ──">
+                <option>IVA mensual</option>
+                <option>Monotributo</option>
+                <option>IIBB — Local</option>
+                <option>IIBB — Convenio Multilateral</option>
+                <option>IIBB — Régimen Simplificado</option>
+                <option>IIBB — Agente de percepción</option>
+                <option>SICORE — Retención Ganancias</option>
+                <option>SICORE — Percepción Ganancias</option>
+                <option>Autónomos</option>
+                <option>Cargas Sociales F.931</option>
+                <option>Anticipo Ganancias</option>
+                <option>Pago IVA diferido</option>
+                <option>Tasa Seguridad e Higiene</option>
+                <option>Otro</option>
+              </optgroup>
+              <optgroup label="── Anuales ──">
+                <option>Ganancias — DDJJ Anual</option>
+                <option>Bienes Personales — DDJJ Anual</option>
+                <option>Ganancias PJ — DDJJ Anual</option>
+                <option>IIBB — DDJJ Anual ARBA</option>
+                <option>IIBB — DDJJ Anual Conv. Multilateral</option>
+                <option>Balance anual</option>
+              </optgroup>
+<optgroup label="── Otros ──"><option>Ganancias</option><option>Ingresos Brutos</option></optgroup></select></div>
       <div class="form-row"><label class="form-label">Fecha *</label><input type="date" id="mv-fecha"></div>
       <div class="form-row"><label class="form-label">Responsable</label><input type="text" id="mv-resp" placeholder="Dr. García"></div>
       <div class="form-row"><label class="form-label">Estado</label><select id="mv-estado"><option value="pendiente">Pendiente</option><option value="presentado">Presentado</option><option value="completado">Completado</option></select></div>
@@ -2105,6 +2165,52 @@ const AFIP={
     5:{0:'2026-05-13',1:'2026-05-13',2:'2026-05-13',3:'2026-05-13',4:'2026-05-14',5:'2026-05-14',6:'2026-05-14',7:'2026-05-15',8:'2026-05-15',9:'2026-05-15'}
   }
 };
+// ═══════════════════════════════════════════
+// CALENDARIO 2027 — clave = año y mes en que VENCE
+// Fuente: PDF "Calendario Fiscal 2027 - Argentina" (recopilación al 30/12/2026).
+// Convenio Multilateral de enero 2027: cargado aparte el 30/12/2026, no figura en el PDF.
+// Solo tiene las fechas que figuran ahí; las que faltan se avisan en Inicio.
+// Autónomos, F.931 y SICORE de enero 2027 ya estaban en la tabla anterior (período 12).
+// ═══════════════════════════════════════════
+const AFIP_2027={
+  IVA_RI:{
+    '2027-01':{0:'2027-01-18',1:'2027-01-18',2:'2027-01-19',3:'2027-01-19',4:'2027-01-20',5:'2027-01-20',6:'2027-01-21',7:'2027-01-21',8:'2027-01-22',9:'2027-01-22'},
+    '2027-02':{0:'2027-02-18',1:'2027-02-18',2:'2027-02-19',3:'2027-02-19',4:'2027-02-22',5:'2027-02-22',6:'2027-02-23',7:'2027-02-23',8:'2027-02-24',9:'2027-02-24'}
+  },
+  MONO:{
+    '2027-01':{0:'2027-01-20',1:'2027-01-20',2:'2027-01-20',3:'2027-01-20',4:'2027-01-20',5:'2027-01-20',6:'2027-01-20',7:'2027-01-20',8:'2027-01-20',9:'2027-01-20'},
+    '2027-02':{0:'2027-02-22',1:'2027-02-22',2:'2027-02-22',3:'2027-02-22',4:'2027-02-22',5:'2027-02-22',6:'2027-02-22',7:'2027-02-22',8:'2027-02-22',9:'2027-02-22'}
+  },
+  F931:{
+    '2027-02':{0:'2027-02-10',1:'2027-02-10',2:'2027-02-10',3:'2027-02-10',4:'2027-02-11',5:'2027-02-11',6:'2027-02-11',7:'2027-02-12',8:'2027-02-12',9:'2027-02-12'}
+  },
+  GANANCIAS_PJ:{
+    '2027-01':{0:'2027-01-13',1:'2027-01-13',2:'2027-01-13',3:'2027-01-13',4:'2027-01-14',5:'2027-01-14',6:'2027-01-14',7:'2027-01-15',8:'2027-01-15',9:'2027-01-15'},
+    '2027-02':{0:'2027-02-15',1:'2027-02-15',2:'2027-02-15',3:'2027-02-15',4:'2027-02-16',5:'2027-02-16',6:'2027-02-16',7:'2027-02-17',8:'2027-02-17',9:'2027-02-17'}
+  },
+  IIBB_ARBA:{
+    '2027-01':{0:'2027-01-18',1:'2027-01-18',2:'2027-01-19',3:'2027-01-19',4:'2027-01-20',5:'2027-01-20',6:'2027-01-21',7:'2027-01-21',8:'2027-01-22',9:'2027-01-22'}
+  },
+  IIBB:{
+    '2027-01':{0:'2027-01-15',1:'2027-01-15',2:'2027-01-15',3:'2027-01-18',4:'2027-01-18',5:'2027-01-18',6:'2027-01-19',7:'2027-01-19',8:'2027-01-20',9:'2027-01-20'},
+    '2027-02':{0:'2027-02-15',1:'2027-02-15',2:'2027-02-15',3:'2027-02-16',4:'2027-02-16',5:'2027-02-16',6:'2027-02-17',7:'2027-02-17',8:'2027-02-18',9:'2027-02-18'},
+    '2027-03':{0:'2027-03-15',1:'2027-03-15',2:'2027-03-15',3:'2027-03-16',4:'2027-03-16',5:'2027-03-16',6:'2027-03-17',7:'2027-03-17',8:'2027-03-18',9:'2027-03-18'},
+    '2027-04':{0:'2027-04-15',1:'2027-04-15',2:'2027-04-15',3:'2027-04-16',4:'2027-04-16',5:'2027-04-16',6:'2027-04-19',7:'2027-04-19',8:'2027-04-20',9:'2027-04-20'},
+    '2027-05':{0:'2027-05-14',1:'2027-05-14',2:'2027-05-14',3:'2027-05-17',4:'2027-05-17',5:'2027-05-17',6:'2027-05-18',7:'2027-05-18',8:'2027-05-19',9:'2027-05-19'},
+    '2027-06':{0:'2027-06-15',1:'2027-06-15',2:'2027-06-15',3:'2027-06-16',4:'2027-06-16',5:'2027-06-16',6:'2027-06-17',7:'2027-06-17',8:'2027-06-18',9:'2027-06-18'},
+    '2027-07':{0:'2027-07-15',1:'2027-07-15',2:'2027-07-15',3:'2027-07-16',4:'2027-07-16',5:'2027-07-16',6:'2027-07-19',7:'2027-07-19',8:'2027-07-20',9:'2027-07-20'},
+    '2027-08':{0:'2027-08-17',1:'2027-08-17',2:'2027-08-17',3:'2027-08-18',4:'2027-08-18',5:'2027-08-18',6:'2027-08-19',7:'2027-08-19',8:'2027-08-20',9:'2027-08-20'},
+    '2027-09':{0:'2027-09-15',1:'2027-09-15',2:'2027-09-15',3:'2027-09-16',4:'2027-09-16',5:'2027-09-16',6:'2027-09-17',7:'2027-09-17',8:'2027-09-20',9:'2027-09-20'},
+    '2027-10':{0:'2027-10-15',1:'2027-10-15',2:'2027-10-15',3:'2027-10-18',4:'2027-10-18',5:'2027-10-18',6:'2027-10-19',7:'2027-10-19',8:'2027-10-20',9:'2027-10-20'},
+    '2027-11':{0:'2027-11-16',1:'2027-11-16',2:'2027-11-16',3:'2027-11-17',4:'2027-11-17',5:'2027-11-17',6:'2027-11-18',7:'2027-11-18',8:'2027-11-19',9:'2027-11-19'},
+    '2027-12':{0:'2027-12-15',1:'2027-12-15',2:'2027-12-15',3:'2027-12-16',4:'2027-12-16',5:'2027-12-16',6:'2027-12-17',7:'2027-12-17',8:'2027-12-20',9:'2027-12-20'},
+    '2028-01':{0:'2028-01-18',1:'2028-01-18',2:'2028-01-18',3:'2028-01-19',4:'2028-01-19',5:'2028-01-19',6:'2028-01-20',7:'2028-01-20',8:'2028-01-21',9:'2028-01-21'}
+  },
+  IIBB_CM_ANUAL:{
+    '2027-06':{0:'2027-06-30',1:'2027-06-30',2:'2027-06-30',3:'2027-06-30',4:'2027-06-30',5:'2027-06-30',6:'2027-06-30',7:'2027-06-30',8:'2027-06-30',9:'2027-06-30'}
+  }
+};
+Object.keys(AFIP_2027).forEach(k=>Object.assign(AFIP[k],AFIP_2027[k]));
 const MESES=['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 
 function termCuit(cuit){const c=(cuit||'').replace(/\D/g,'');return c.length>=11?parseInt(c[c.length-1]):null;}
@@ -2117,7 +2223,10 @@ function getAfipVence(key,anio,mes,term){
   for(const m of Object.keys(t)){const f=t[m][term];if(f&&f.startsWith(pref))return f;}
   return null;
 }
-function calendarioCargado(anio,mes){return !!getAfipVence('IVA_RI',anio,mes,0)&&!!getAfipVence('MONO',anio,mes,0);}
+const CAL_CONTROL={IVA_RI:'IVA',MONO:'Monotributo',SICORE:'SICORE',IIBB:'Convenio Multilateral',IIBB_ARBA:'IIBB ARBA'};
+function calendarioFaltante(anio,mes){return Object.keys(CAL_CONTROL).filter(k=>!getAfipVence(k,anio,mes,0)).map(k=>CAL_CONTROL[k]);}
+// Cada tipo se genera una sola vez por mes, aunque después se corrija la fecha del calendario
+function tareaDelMesExiste(clienteId,tipo,fecha){return db.vencimientos.some(v=>v.cliente_id===clienteId&&v.tipo===tipo&&(v.fecha||'').slice(0,7)===fecha.slice(0,7));}
 // mes = mes en que VENCE la obligación (1 a 12)
 function generarSugs(cliente,mes,anio=new Date().getFullYear()){
   const t=termCuit(cliente.cuit),cat=cliente.categoria,s=[];
@@ -2142,10 +2251,10 @@ function generarSugs(cliente,mes,anio=new Date().getFullYear()){
 
   // ── IIBB mensual según régimen ─────────────────────
   if(iibb==='local'||iibb==='cm'){
-    const f2=getAfipVence('IIBB',anio,mes,t);
+    const f2=getAfipVence(iibb==='cm'?'IIBB':'IIBB_ARBA',anio,mes,t);
     if(f2){
       const label=iibb==='cm'?'IIBB — Convenio Multilateral':'IIBB — Local';
-      s.push({tipo:label,fecha:f2,org:'ARBA',anual:false});
+      s.push({tipo:label,fecha:f2,org:iibb==='cm'?'COMARB':'ARBA',anual:false});
     }
   }else if(iibb==='simplificado'){
     const f2=getAfipVence('IIBB',anio,mes,t);
@@ -2380,7 +2489,7 @@ async function autoGenerarVencimientosSilencioso(){
       const t=termCuit(c.cuit||'');
       if(t===null) return;
       generarSugs(c,mes,anio).forEach(s=>{
-        const existe=db.vencimientos.some(v=>v.cliente_id===c.id&&v.tipo===s.tipo&&v.fecha===s.fecha);
+        const existe=tareaDelMesExiste(c.id,s.tipo,s.fecha);
         if(!existe) nuevos.push({
           cliente_id:c.id,tipo:s.tipo,fecha:s.fecha,
           estado:'pendiente',responsable:'',notas:`Auto-generado ${MESES[mes]} ${anio}`,
@@ -2445,7 +2554,15 @@ function renderTopbarActions(page){
 // ═══════════════════════════════════════════
 function fmt$(n){return '$'+Number(n||0).toLocaleString('es-AR');}
 function fmtDate(d){if(!d)return'—';const[y,m,dd]=d.split('-');return`${dd}/${m}/${y}`;}
-function today(){return new Date().toISOString().split('T')[0];}
+// Fecha local (no UTC): después de las 21 h sigue siendo el mismo día
+function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function esc(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// Si el valor guardado no figura en la lista (tipo viejo, cliente inactivo), lo agrega para no perderlo
+function asegurarOpcion(selId,valor,texto){
+  const el=document.getElementById(selId);
+  if(valor&&![...el.options].some(o=>o.value===valor))el.add(new Option(texto||valor,valor));
+  if(valor)el.value=valor;
+}
 function daysTo(d){return Math.ceil((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/86400000);}
 function getCliente(id){return db.clientes.find(c=>c.id===id)||{};}
 function initials(n){return(n||'?').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();}
@@ -2473,7 +2590,7 @@ function iiBBBadge(c){
 }
 function catBadge(c){if(c==='Responsable Inscripto')return`<span class="badge badge-blue">RI</span>`;if(c==='Monotributo')return`<span class="badge badge-accent">Mono</span>`;return`<span class="badge badge-neutral">${c||'—'}</span>`;}
 function estadoBadge(e){return e==='Activo'?`<span class="badge badge-ok">Activo</span>`:`<span class="badge badge-neutral">Inactivo</span>`;}
-function toast(msg,ms=3000){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),ms);}
+function toast(msg,ms){ms=typeof ms==='number'?ms:4000;msg=String(msg).replace(/<br>/g,' — ').replace(/&nbsp;/g,' ').replace(/<\/?(span|strong)[^>]*>/g,'');clearTimeout(toast.t);const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');toast.t=setTimeout(()=>t.classList.remove('show'),ms);}
 function setSyncing(on){const s=document.getElementById('sync-status');s.innerHTML=on?'<div class="spinner" style="width:10px;height:10px;border-width:2px;margin-right:6px"></div>Guardando...':'<span class="sync-dot"></span>Sincronizado';s.className='sidebar-status'+(on?' offline':'');}
 function confirm_(title,msg,fn){
   document.getElementById('confirm-title').textContent=title;
@@ -2482,7 +2599,7 @@ function confirm_(title,msg,fn){
   openModal('modal-confirm');
 }
 function openModal(id){document.getElementById(id).classList.add('open');}
-function closeModal(id){document.getElementById(id).classList.remove('open');setTimeout(()=>{editId=null;},100);}
+function closeModal(id){document.getElementById(id).classList.remove('open');editId=null;}
 document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');}));
 
 function populateSelects(){
@@ -2533,36 +2650,33 @@ function renderAccesosModal(clienteId){
     <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);font-size:12px">
       <div style="flex:1;min-width:0">
         <div style="font-weight:500">${a.servicio||'—'}</div>
-        <div style="color:var(--text3);font-family:monospace">${a.usuario||'—'}</div>
+        <div style="color:var(--text3);font-family:monospace">${esc(a.usuario||'—')}</div>
       </div>
-      <div style="font-family:monospace;filter:blur(3px);cursor:pointer;color:var(--text2)" onclick="this.style.filter=this.style.filter?'':'blur(3px)'">${a.password||'—'}</div>
-      <button class="action-btn" onclick="openModalAcceso('${a.id}');closeModal('modal-cliente')"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+      <div style="font-family:monospace;filter:blur(3px);cursor:pointer;color:var(--text2)" onclick="this.style.filter=this.style.filter?'':'blur(3px)'">${esc(a.password||'—')}</div>
+      <button class="action-btn" onclick="closeModal('modal-cliente');openModalAcceso('${a.id}')"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
     </div>`).join('');
 }
 
 function mcAgregarAcceso(){
   const id=editId;
   closeModal('modal-cliente');
-  openModalAcceso();
-  setTimeout(()=>{
-    const sel=document.getElementById('macc-cliente');
-    if(sel&&id)sel.value=id;
-  },50);
+  openModalAcceso(null,id);
 }
 async function guardarCliente(){
+  const idEd=editId;
   const nombre=document.getElementById('mc-nombre').value.trim();
   if(!nombre){toast('El nombre es obligatorio');return;}
   const btn=document.getElementById('btn-guardar-cliente');btn.disabled=true;
   setSyncing(true);
   const data={nombre,cuit:document.getElementById('mc-cuit').value.trim(),categoria:document.getElementById('mc-cat').value,email:document.getElementById('mc-email').value.trim(),tel:document.getElementById('mc-tel').value.trim(),honorario:document.getElementById('mc-honorario').value||null,estado:document.getElementById('mc-estado').value,notas:document.getElementById('mc-notas').value.trim(),iibb_regimen:document.getElementById('mc-iibb').value||null,agente_retencion:document.getElementById('mc-agente-ret').checked,agente_percepcion_ganancias:document.getElementById('mc-agente-perc-gan').checked,agente_percepcion:document.getElementById('mc-agente-perc').checked,created_by:currentUser.id,user_id:currentUser.id};
   let res;
-  if(editId){res=await sb.from('clientes').update(data).eq('id',editId).select().single();}
+  if(idEd){res=await sb.from('clientes').update(data).eq('id',idEd).select().single();}
   else{res=await sb.from('clientes').insert(data).select().single();}
   setSyncing(false);btn.disabled=false;
   if(res.error){toast('Error: '+res.error.message);return;}
-  if(editId){const i=db.clientes.findIndex(c=>c.id===editId);db.clientes[i]=res.data;}
+  if(idEd){const i=db.clientes.findIndex(c=>c.id===idEd);db.clientes[i]=res.data;}
   else{db.clientes.push(res.data);}
-  toast(editId?'Cliente actualizado ✓':'Cliente agregado ✓');
+  toast(idEd?'Cliente actualizado ✓':'Cliente agregado ✓');
   closeModal('modal-cliente');renderClientes();renderAll();
 }
 function renderClientes(){
@@ -2591,12 +2705,12 @@ function renderClientes(){
 async function eliminarCliente(id){
   const c=db.clientes.find(x=>x.id===id);
   confirm_('Eliminar cliente',`¿Eliminar a "${c.nombre}"? Se eliminarán sus tareas y cobros.`,async()=>{
-    setSyncing(true);
-    await sb.from('clientes').delete().eq('id',id);
-    setSyncing(false);
+    setSyncing(true);const del=await sb.from('clientes').delete().eq('id',id);setSyncing(false);
+    if(del.error){toast('No se pudo eliminar: '+del.error.message);return;}
     db.clientes=db.clientes.filter(x=>x.id!==id);
     db.vencimientos=db.vencimientos.filter(v=>v.cliente_id!==id);
     db.cobros=db.cobros.filter(c=>c.cliente_id!==id);
+    db.accesos=db.accesos.filter(a=>a.cliente_id!==id);
     renderClientes();renderAll();toast('Cliente eliminado');
   });
 }
@@ -2636,8 +2750,9 @@ function openModalVenc(id){
   const v=id?db.vencimientos.find(x=>x.id===id):null;
   populateSelects();
   document.getElementById('mv-title').textContent=v?'Editar tarea':'Nueva tarea';
-  if(v)document.getElementById('mv-cliente').value=v.cliente_id;
-  document.getElementById('mv-tipo').value=v?.tipo||'IVA mensual';
+  if(v)asegurarOpcion('mv-cliente',v.cliente_id,getCliente(v.cliente_id).nombre);
+  document.getElementById('mv-tipo').value='IVA mensual';
+  asegurarOpcion('mv-tipo',v?.tipo);
   document.getElementById('mv-fecha').value=v?.fecha||today();
   document.getElementById('mv-resp').value=v?.responsable||'';
   document.getElementById('mv-estado').value=v?.estado||'pendiente';
@@ -2645,21 +2760,22 @@ function openModalVenc(id){
   openModal('modal-venc');
 }
 async function guardarVencimiento(){
+  const idEd=editId;
   const clienteId=document.getElementById('mv-cliente').value;
   const fecha=document.getElementById('mv-fecha').value;
   if(!clienteId){toast('Seleccioná un cliente');return;}
   if(!fecha){toast('La fecha es obligatoria');return;}
   const btn=document.getElementById('btn-guardar-venc');btn.disabled=true;
   setSyncing(true);
-  const data={cliente_id:clienteId,tipo:document.getElementById('mv-tipo').value,fecha,responsable:document.getElementById('mv-resp').value.trim(),estado:document.getElementById('mv-estado').value,notas:document.getElementById('mv-notas').value.trim(),origen:'manual',created_by:currentUser.id,user_id:currentUser.id};
+  const data={cliente_id:clienteId,tipo:document.getElementById('mv-tipo').value,fecha,responsable:document.getElementById('mv-resp').value.trim(),estado:document.getElementById('mv-estado').value,notas:document.getElementById('mv-notas').value.trim(),origen:(idEd&&db.vencimientos.find(v=>v.id===idEd)?.origen)||'manual',created_by:currentUser.id,user_id:currentUser.id};
   let res;
-  if(editId){res=await sb.from('vencimientos').update(data).eq('id',editId).select().single();}
+  if(idEd){res=await sb.from('vencimientos').update(data).eq('id',idEd).select().single();}
   else{res=await sb.from('vencimientos').insert(data).select().single();}
   setSyncing(false);btn.disabled=false;
   if(res.error){toast('Error: '+res.error.message);return;}
-  if(editId){const i=db.vencimientos.findIndex(v=>v.id===editId);db.vencimientos[i]=res.data;}
+  if(idEd){const i=db.vencimientos.findIndex(v=>v.id===idEd);db.vencimientos[i]=res.data;}
   else{db.vencimientos.push(res.data);}
-  toast(editId?'Tarea actualizada ✓':'Tarea agregada ✓');
+  toast(idEd?'Tarea actualizada ✓':'Tarea agregada ✓');
   closeModal('modal-venc');renderVencimientos();renderAll();
 }
 // Tipos que se consideran anuales automáticamente
@@ -2716,7 +2832,7 @@ async function autoGenerarVencimientos(){
     if(t===null) return;
     const sugs = generarSugs(c, mes, anio);
     sugs.forEach(s=>{
-      const existe = db.vencimientos.some(v=>v.cliente_id===c.id&&v.tipo===s.tipo&&v.fecha===s.fecha);
+      const existe = tareaDelMesExiste(c.id,s.tipo,s.fecha);
       if(!existe) nuevos.push({
         cliente_id:c.id, tipo:s.tipo, fecha:s.fecha,
         estado:'pendiente', responsable:'', notas:`Auto-generado ${MESES[mes]} ${anio}`,
@@ -2941,7 +3057,8 @@ function toggleVencGrupo(gid){
 
 async function eliminarVenc(id){
   confirm_('Eliminar tarea','¿Eliminar esta tarea?',async()=>{
-    setSyncing(true);await sb.from('vencimientos').delete().eq('id',id);setSyncing(false);
+    setSyncing(true);const del=await sb.from('vencimientos').delete().eq('id',id);setSyncing(false);
+    if(del.error){toast('No se pudo eliminar: '+del.error.message);return;}
     db.vencimientos=db.vencimientos.filter(v=>v.id!==id);renderVencimientos();renderAll();toast('Tarea eliminada');
   });
 }
@@ -2954,7 +3071,7 @@ function openModalCobro(id){
   const cb=id?db.cobros.find(x=>x.id===id):null;
   populateSelects();
   document.getElementById('mcob-title').textContent=cb?'Editar cobro':'Registrar cobro';
-  if(cb)document.getElementById('mcob-cliente').value=cb.cliente_id;
+  if(cb)asegurarOpcion('mcob-cliente',cb.cliente_id,getCliente(cb.cliente_id).nombre);
   document.getElementById('mcob-concepto').value=cb?.concepto||'';
   document.getElementById('mcob-importe').value=cb?.importe||'';
   document.getElementById('mcob-fecha').value=cb?.fecha_cobro||'';
@@ -2963,21 +3080,22 @@ function openModalCobro(id){
   openModal('modal-cobro');
 }
 async function guardarCobro(){
+  const idEd=editId;
   const clienteId=document.getElementById('mcob-cliente').value;
   const concepto=document.getElementById('mcob-concepto').value.trim();
   const importe=document.getElementById('mcob-importe').value;
   if(!clienteId||!concepto||!importe){toast('Cliente, concepto e importe son obligatorios');return;}
   const btn=document.getElementById('btn-guardar-cobro');btn.disabled=true;
   setSyncing(true);
-  const data={cliente_id:clienteId,concepto,importe:Number(importe),vencimiento:null,fecha_cobro:document.getElementById('mcob-fecha').value||null,medio:document.getElementById('mcob-medio').value,estado:document.getElementById('mcob-estado').value,created_by:currentUser.id,user_id:currentUser.id};
+  const data={cliente_id:clienteId,concepto,importe:Number(importe),vencimiento:(idEd&&db.cobros.find(c=>c.id===idEd)?.vencimiento)||null,fecha_cobro:document.getElementById('mcob-fecha').value||null,medio:document.getElementById('mcob-medio').value,estado:document.getElementById('mcob-estado').value,created_by:currentUser.id,user_id:currentUser.id};
   let res;
-  if(editId){res=await sb.from('cobros').update(data).eq('id',editId).select().single();}
+  if(idEd){res=await sb.from('cobros').update(data).eq('id',idEd).select().single();}
   else{res=await sb.from('cobros').insert(data).select().single();}
   setSyncing(false);btn.disabled=false;
   if(res.error){toast('Error: '+res.error.message);return;}
-  if(editId){const i=db.cobros.findIndex(c=>c.id===editId);db.cobros[i]=res.data;}
+  if(idEd){const i=db.cobros.findIndex(c=>c.id===idEd);db.cobros[i]=res.data;}
   else{db.cobros.push(res.data);}
-  toast(editId?'Cobro actualizado ✓':'Cobro registrado ✓');
+  toast(idEd?'Cobro actualizado ✓':'Cobro registrado ✓');
   closeModal('modal-cobro');renderCobros();renderAll();
 }
 // ═══════════════════════════════════════════
@@ -2992,6 +3110,20 @@ function initGestionMensual(){
   renderGestionMensual();
 }
 
+// Mes al que corresponde un cobro (no el mes en que se pagó):
+// 1) su vencimiento, 2) el mes escrito en el concepto ("Honorarios Abril"), 3) la fecha de cobro
+function periodoCobro(cb){
+  if(cb.vencimiento)return cb.vencimiento.slice(0,7);
+  const base=cb.fecha_cobro||(cb.created_at||'').slice(0,10);
+  const txt=(cb.concepto||'').toLowerCase();
+  const m=MESES.findIndex((n,i)=>i&&new RegExp('(^|[^a-záéíóúñ])'+n.toLowerCase()+'([^a-záéíóúñ]|$)').test(txt));
+  if(m>0&&base){
+    const a=(txt.match(/20\d\d/)||[])[0];
+    const anio=a?parseInt(a):parseInt(base.slice(0,4))-(m>parseInt(base.slice(5,7))+6?1:0);
+    return `${anio}-${String(m).padStart(2,'0')}`;
+  }
+  return base.slice(0,7);
+}
 function renderGestionMensual(){
   const mes=parseInt(document.getElementById('cobros-mes-sel')?.value||new Date().getMonth()+1);
   const anio=parseInt(document.getElementById('cobros-anio-sel')?.value||new Date().getFullYear());
@@ -3016,12 +3148,12 @@ function renderGestionMensual(){
     const cobro=db.cobros.find(cb=>
       cb.cliente_id===c.id &&
       cb.estado==='cobrado' &&
-      (cb.fecha_cobro||'').startsWith(prefijo)
+      periodoCobro(cb)===prefijo
     );
     const pendiente=db.cobros.find(cb=>
       cb.cliente_id===c.id &&
       cb.estado==='pendiente' &&
-      (cb.vencimiento||cb.fecha_cobro||'').startsWith(prefijo)
+      periodoCobro(cb)===prefijo
     );
     return{cliente:c, cobro, pendiente};
   });
@@ -3044,7 +3176,7 @@ function renderGestionMensual(){
       const isCobrado=!!cobro;
       const cobroId=cobro?.id||pendiente?.id||null;
       const importeDefault=cobro?.importe||c.honorario;
-      const fechaDefault=cobro?.fecha_cobro||new Date().toISOString().slice(0,10);
+      const fechaDefault=cobro?.fecha_cobro||today();
       const medioDefault=cobro?.medio||'Transferencia';
       const cid=`cgm-${c.id}`;
       return`<tr style="border-bottom:1px solid var(--border);background:${isCobrado?'var(--ok-light)':'transparent'}">
@@ -3094,7 +3226,7 @@ async function marcarCobradoMensual(clienteId, cid, mes, anio, cobroId){
   const importe=Number(document.getElementById(`${cid}-importe`)?.value||c.honorario);
   const medio=document.getElementById(`${cid}-medio`)?.value||'Transferencia';
   const mesStr=String(mes).padStart(2,'0');
-  const hoy=new Date().toISOString().slice(0,10);
+  const hoy=today();
   const data={
     cliente_id:clienteId,
     concepto:`Honorarios ${MESES[mes]} ${anio}`,
@@ -3199,8 +3331,8 @@ function renderCobros(){
   const mesLabel=MESES[ahora.getMonth()+1];
   // Cobrado del mes actual
   const cobMes=db.cobros.filter(c=>c.estado==='cobrado'&&(c.fecha_cobro||'').startsWith(mesActual)).reduce((s,c)=>s+Number(c.importe||0),0);
-  // Sin cobrar = A recaudar - cobrado del mes
-  const sinCobrar=Math.max(0,penMes-cobMes);
+  // Sin cobrar = honorarios del mes de clientes que todavía no tienen cobrado ese mes
+  const sinCobrar=clientesConHonorario.filter(c=>!db.cobros.some(cb=>cb.cliente_id===c.id&&cb.estado==='cobrado'&&periodoCobro(cb)===mesActual)).reduce((s,c)=>s+Number(c.honorario||0),0);
   document.getElementById('cobros-stats').innerHTML=`
     <div class="stat-card ${penMes>0?'stat-warn':''}">
       <div class="stat-label">A recaudar — ${mesLabel}</div>
@@ -3249,7 +3381,8 @@ async function marcarCobrado(id){
 }
 async function eliminarCobro(id){
   confirm_('Eliminar cobro','¿Eliminar este cobro?',async()=>{
-    setSyncing(true);await sb.from('cobros').delete().eq('id',id);setSyncing(false);
+    setSyncing(true);const del=await sb.from('cobros').delete().eq('id',id);setSyncing(false);
+    if(del.error){toast('No se pudo eliminar: '+del.error.message);return;}
     db.cobros=db.cobros.filter(c=>c.id!==id);renderCobros();renderAll();toast('Cobro eliminado');
   });
 }
@@ -3267,12 +3400,15 @@ const SERVICIOS_ICONOS = {
   'Otro': '#6B6560'
 };
 
-function openModalAcceso(id){
+let cuitAutocompletado='';
+function openModalAcceso(id,clienteId){
   editId=id||null;
   const a=id?db.accesos.find(x=>x.id===id):null;
   populateSelects();
   document.getElementById('macc-title').textContent=a?'Editar acceso':'Nuevo acceso';
-  if(a) document.getElementById('macc-cliente').value=a.cliente_id;
+  if(a) asegurarOpcion('macc-cliente',a.cliente_id,getCliente(a.cliente_id).nombre);
+  else if(clienteId) asegurarOpcion('macc-cliente',clienteId,getCliente(clienteId).nombre);
+  cuitAutocompletado='';
   document.getElementById('macc-servicio').value=a?.servicio||'AFIP / ARCA';
   document.getElementById('macc-usuario').value=a?.usuario||'';
   document.getElementById('macc-pass').value=a?.password||'';
@@ -3291,13 +3427,16 @@ function openModalAcceso(id){
 function autocompletarCuitAcceso(){
   const clienteId=document.getElementById('macc-cliente').value;
   const usuarioEl=document.getElementById('macc-usuario');
-  // Solo autocompletar si el campo está vacío
-  if(!clienteId||usuarioEl.value.trim())return;
+  // Solo completar si está vacío o si sigue el CUIT puesto automáticamente: lo escrito a mano no se toca
+  const actual=usuarioEl.value.trim();
+  if(!clienteId||(actual&&actual!==cuitAutocompletado))return;
   const c=db.clientes.find(x=>x.id===clienteId);
-  if(c?.cuit) usuarioEl.value=c.cuit;
+  cuitAutocompletado=c?.cuit||'';
+  usuarioEl.value=cuitAutocompletado;
 }
 
 async function guardarAcceso(){
+  const idEd=editId;
   const clienteId=document.getElementById('macc-cliente').value;
   const servicio=document.getElementById('macc-servicio').value;
   if(!clienteId){toast('Seleccioná un cliente');return;}
@@ -3313,13 +3452,13 @@ async function guardarAcceso(){
     user_id:currentUser.id
   };
   let res;
-  if(editId){res=await sb.from('accesos').update(data).eq('id',editId).select().single();}
+  if(idEd){res=await sb.from('accesos').update(data).eq('id',idEd).select().single();}
   else{res=await sb.from('accesos').insert(data).select().single();}
   setSyncing(false);btn.disabled=false;
   if(res.error){toast('Error: '+res.error.message);return;}
-  if(editId){const i=db.accesos.findIndex(a=>a.id===editId);db.accesos[i]=res.data;}
+  if(idEd){const i=db.accesos.findIndex(a=>a.id===idEd);db.accesos[i]=res.data;}
   else{db.accesos.push(res.data);}
-  toast(editId?'Acceso actualizado ✓':'Acceso guardado ✓');
+  toast(idEd?'Acceso actualizado ✓':'Acceso guardado ✓');
   closeModal('modal-acceso');renderAccesos();
 }
 
@@ -3350,19 +3489,19 @@ function renderAccesos(){
         ${c.nombre||'—'}
       </div></td>
       <td><span class="badge" style="background:${color}18;color:${color};font-weight:600">${a.servicio}</span></td>
-      <td style="font-family:monospace;font-size:12px;color:var(--text2)">${a.usuario||'—'}</td>
+      <td style="font-family:monospace;font-size:12px;color:var(--text2)">${esc(a.usuario||'—')}</td>
       <td>
         <div style="display:flex;align-items:center;gap:6px">
           <span id="${passId}" style="font-family:monospace;font-size:13px;letter-spacing:2px">••••••••</span>
-          <button class="action-btn" onclick="togglePass('${passId}','${(a.password||'').replace(/'/g,"\'")}','${a.id}')" title="Mostrar/ocultar">
+          <button class="action-btn" onclick="togglePass('${passId}','${a.id}')" title="Mostrar/ocultar">
             <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
         </div>
       </td>
-      <td style="color:var(--text3);font-size:12px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.notas||'—'}</td>
+      <td style="color:var(--text3);font-size:12px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.notas||'—')}</td>
       <td style="font-size:11px;color:var(--text3);white-space:nowrap">${a.created_by_name?`<span title="${a.created_by||''}">${a.created_by_name}</span>`:(a.created_by===currentUser?.id?'<span style="color:var(--accent)">Yo</span>':'<span>—</span>')}</td>
       <td><div style="display:flex;gap:4px">
-        <button class="action-btn" onclick="copiarPass('${(a.password||'').replace(/'/g,"\'")}','${a.servicio}')" title="Copiar contraseña">
+        <button class="action-btn" onclick="copiarPass('${a.id}')" title="Copiar contraseña">
           <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
         </button>
         <button class="action-btn" onclick="openModalAcceso('${a.id}')">
@@ -3378,7 +3517,8 @@ function renderAccesos(){
 
 // Ocultar todas las contraseñas visibles al hacer click fuera
 let passVisibles={};
-function togglePass(elId, pass, accId){
+function togglePass(elId, accId){
+  const pass=db.accesos.find(a=>a.id===accId)?.password;
   const el=document.getElementById(elId);
   if(!el)return;
   if(passVisibles[accId]){
@@ -3405,16 +3545,16 @@ function togglePass(elId, pass, accId){
   }
 }
 
-function copiarPass(pass, servicio){
+function copiarPass(accId){
+  const {password:pass,servicio}=db.accesos.find(a=>a.id===accId)||{};
   if(!pass){toast('No hay contraseña guardada');return;}
   navigator.clipboard.writeText(pass).then(()=>toast(`Contraseña de ${servicio} copiada ✓`)).catch(()=>toast('No se pudo copiar'));
 }
 
 async function eliminarAcceso(id){
   confirm_('Eliminar acceso','¿Eliminar este acceso? No se puede deshacer.',async()=>{
-    setSyncing(true);
-    await sb.from('accesos').delete().eq('id',id);
-    setSyncing(false);
+    setSyncing(true);const del=await sb.from('accesos').delete().eq('id',id);setSyncing(false);
+    if(del.error){toast('No se pudo eliminar: '+del.error.message);return;}
     db.accesos=db.accesos.filter(a=>a.id!==id);
     renderAccesos();
     toast('Acceso eliminado');
@@ -3464,7 +3604,7 @@ const AFIP_TABS={
   },
   iibb_arba:{
     titulo:'IIBB Local — ARBA (Provincia de Buenos Aires)',
-    sub:'Anticipos mensuales · Contribuyentes locales PBA · DDJJ Anual: abril 2026',
+    sub:'Anticipos mensuales · Contribuyentes locales PBA',
     key:'IIBB_ARBA', org:'ARBA',
     grupos:[{term:[0,1],label:'0 y 1'},{term:[2,3],label:'2 y 3'},{term:[4,5],label:'4 y 5'},{term:[6,7],label:'6 y 7'},{term:[8,9],label:'8 y 9'}]
   },
@@ -3476,7 +3616,7 @@ const AFIP_TABS={
   },
   iibb:{
     titulo:'IIBB — Convenio Multilateral (COMARB)',
-    sub:'Anticipo mensual CM03/CM04 · Grupos: 0-1-2 / 3-4-5 / 6-7 / 8-9 · DDJJ Anual: 30/06/2026',
+    sub:'Anticipo mensual CM03/CM04 · Grupos: 0-1-2 / 3-4-5 / 6-7 / 8-9',
     key:'IIBB', org:'COMARB',
     grupos:[{term:[0,1,2],label:'0-1-2'},{term:[3,4,5],label:'3-4-5'},{term:[6,7],label:'6-7'},{term:[8,9],label:'8-9'}]
   },
@@ -3484,31 +3624,31 @@ const AFIP_TABS={
   // ── ANUALES ────────────────────────────────────────
   ganancias_anual:{
     titulo:'Ganancias — DDJJ Anual Personas Humanas',
-    sub:'Período fiscal 2025 · Vencimiento junio 2026 según terminación CUIT',
+    sub:'Vencimiento según terminación CUIT',
     key:'GANANCIAS_ANUAL', org:'ARCA', anual:true,
     grupos:[{term:[0,1,2,3],label:'0-1-2-3'},{term:[4,5,6],label:'4-5-6'},{term:[7,8,9],label:'7-8-9'}]
   },
   bienes_anual:{
     titulo:'Bienes Personales — DDJJ Anual',
-    sub:'Período fiscal 2025 · Vencimiento junio 2026 según terminación CUIT',
+    sub:'Vencimiento según terminación CUIT',
     key:'BIENES_ANUAL', org:'ARCA', anual:true,
     grupos:[{term:[0,1,2,3],label:'0-1-2-3'},{term:[4,5,6],label:'4-5-6'},{term:[7,8,9],label:'7-8-9'}]
   },
   ganancias_pj_anual:{
     titulo:'Ganancias — DDJJ Anual Personas Jurídicas',
-    sub:'Cierre ejercicio diciembre 2025 · Vencimiento mayo 2026',
+    sub:'Cierre de ejercicio en diciembre',
     key:'GANANCIAS_PJ_ANUAL', org:'ARCA', anual:true,
     grupos:[{term:[0,1,2,3],label:'0-1-2-3'},{term:[4,5,6],label:'4-5-6'},{term:[7,8,9],label:'7-8-9'}]
   },
   iibb_arba_anual:{
     titulo:'IIBB — DDJJ Anual ARBA (Provincia de Buenos Aires)',
-    sub:'Período fiscal 2025 · Vencimiento abril 2026 según terminación CUIT',
+    sub:'Vencimiento según terminación CUIT',
     key:'IIBB_ARBA_ANUAL', org:'ARBA', anual:true,
     grupos:[{term:[0,1],label:'0 y 1'},{term:[2,3],label:'2 y 3'},{term:[4,5],label:'4 y 5'},{term:[6,7],label:'6 y 7'},{term:[8,9],label:'8 y 9'}]
   },
   iibb_cm_anual:{
     titulo:'IIBB — DDJJ Anual Convenio Multilateral (COMARB)',
-    sub:'Período fiscal 2025 · Vencimiento único 30/06/2026 para todas las terminaciones',
+    sub:'Vencimiento único para todas las terminaciones',
     key:'IIBB_CM_ANUAL', org:'COMARB', anual:true, unica:true
   },
 };
@@ -3558,8 +3698,20 @@ function renderAfipTab(){
   const orgColor={'ARCA':'badge-afip','ARBA':'badge-blue','AGIP':'badge-accent','COMARB':'badge-blue'};
   const orgBadge=`<span class="badge ${orgColor[cfg.org]||'badge-neutral'}" style="font-size:9px">${cfg.org}</span>`;
 
-  const mesHoy=new Date().getMonth()+1;
   const anioHoy=new Date().getFullYear();
+  const selAnio=document.getElementById('afip-anio');
+  if(!selAnio.options.length){
+    const anios=[...new Set(Object.values(AFIP).flatMap(t=>Object.values(t)).map(f=>f[0].slice(0,4)))].filter(a=>a<='2027').sort();
+    selAnio.innerHTML=anios.map(a=>`<option value="${a}">${a}</option>`).join('');
+    selAnio.value=anios.includes(String(anioHoy))?String(anioHoy):anios[anios.length-1];
+  }
+  const anioTab=parseInt(selAnio.value);
+  // Mes actual, según el año elegido: años pasados quedan todos vencidos y los futuros, ninguno
+  const mesHoy=anioTab===anioHoy?new Date().getMonth()+1:anioTab<anioHoy?13:0;
+  if(!meses.some(m=>getAfipVence(cfg.key,anioTab,m,0))){
+    document.getElementById('afip-tab-tabla').innerHTML=`<div class="empty" style="padding:1.5rem"><p>Todavía no hay fechas de ${anioTab} cargadas para esta obligación.</p></div>`;
+    return;
+  }
 
   // Tabs anuales: mostrar solo los meses con datos, con diseño destacado
   if(cfg.anual){
@@ -3567,17 +3719,17 @@ function renderAfipTab(){
 
     // Caso unica (fecha igual para todos los terminaciones)
     if(cfg.unica){
-      const mesesConDatos=meses.filter(m=>getAfip(cfg.key,m,0));
+      const mesesConDatos=meses.filter(m=>getAfipVence(cfg.key,anioTab,m,0));
       let html=`<div style="padding:1rem 0">`;
       mesesConDatos.forEach(m=>{
-        const f=getAfip(cfg.key,m,0);
+        const f=getAfipVence(cfg.key,anioTab,m,0);
         const d=daysTo(f);
         const hoy=f===today();
         const proximo=d>=0&&d<=7;
         html+=`<div style="display:flex;align-items:center;gap:12px;padding:14px;background:${hoy?'var(--danger-light)':proximo?'var(--warn-light)':'var(--accent-light)'};border-radius:var(--radius-lg);border:1px solid ${hoy?'#f5c6c2':proximo?'#e6c26a':'var(--accent)'};margin-bottom:8px">
           <div style="font-size:28px">📆</div>
           <div style="flex:1">
-            <div style="font-weight:600;font-size:15px;color:var(--accent)">${MESES[m]} 2026</div>
+            <div style="font-weight:600;font-size:15px;color:var(--accent)">${MESES[m]} ${anioTab}</div>
             <div style="font-size:12px;color:var(--text2);margin-top:2px">Fecha única para todas las terminaciones ${orgBadgeAnual}</div>
           </div>
           <div style="text-align:right">
@@ -3593,7 +3745,7 @@ function renderAfipTab(){
 
     // Caso con grupos de terminaciones
     const grupos=cfg.grupos;
-    const mesesConDatos=meses.filter(m=>grupos.some(g=>getAfip(cfg.key,m,g.term[0])));
+    const mesesConDatos=meses.filter(m=>grupos.some(g=>getAfipVence(cfg.key,anioTab,m,g.term[0])));
     let html=`<table style="width:100%;border-collapse:collapse;font-size:13px">
       <thead><tr>
         <th style="text-align:left;padding:7px 10px;font-size:11px;font-weight:600;color:var(--text3);border-bottom:1px solid var(--border)">Período</th>
@@ -3601,14 +3753,14 @@ function renderAfipTab(){
       </tr></thead><tbody>`;
     mesesConDatos.forEach(m=>{
       const miTerm=grupos.find(g=>g.term.includes(term));
-      const miF=miTerm?getAfip(cfg.key,m,term):null;
+      const miF=miTerm?getAfipVence(cfg.key,anioTab,m,term):null;
       const d=miF?daysTo(miF):null;
       const proximo=d!==null&&d>=0&&d<=7;
       const hoy=miF===today();
       html+=`<tr style="${hoy?';background:var(--danger-light)':proximo?';background:var(--warn-light)':';background:var(--accent-light)'}">
-        <td style="padding:12px 10px;font-weight:700;color:var(--accent);font-size:14px">${MESES[m]} 2026 <span class="badge badge-accent" style="font-size:9px;margin-left:4px">ANUAL</span></td>
+        <td style="padding:12px 10px;font-weight:700;color:var(--accent);font-size:14px">${MESES[m]} ${anioTab} <span class="badge badge-accent" style="font-size:9px;margin-left:4px">ANUAL</span></td>
         ${grupos.map(g=>{
-          const f=getAfip(cfg.key,m,g.term[0]);
+          const f=getAfipVence(cfg.key,anioTab,m,g.term[0]);
           const fd=f?daysTo(f):null;
           const fp=fd!==null&&fd>=0&&fd<=7;
           const fhoy=f===today();
@@ -3626,9 +3778,9 @@ function renderAfipTab(){
   // Tabs mensuales con fecha única para todas las terminaciones (ej: Monotributo)
   if(cfg.unica){
     let html=`<table style="width:100%;border-collapse:collapse;font-size:13px">
-      <thead><tr><th style="text-align:left;padding:7px 10px;font-size:11px;font-weight:600;color:var(--text3);border-bottom:1px solid var(--border)">Mes</th><th style="padding:7px 10px;font-size:11px;font-weight:600;color:var(--text3);border-bottom:1px solid var(--border)">Vencimiento ${orgBadge}</th></tr></thead><tbody>`;
+      <thead><tr><th style="text-align:left;padding:7px 10px;font-size:11px;font-weight:600;color:var(--text3);border-bottom:1px solid var(--border)">Vence en</th><th style="padding:7px 10px;font-size:11px;font-weight:600;color:var(--text3);border-bottom:1px solid var(--border)">Vencimiento ${orgBadge}</th></tr></thead><tbody>`;
     meses.forEach(m=>{
-      const f=getAfip(cfg.key,m,0);
+      const f=getAfipVence(cfg.key,anioTab,m,0);
       if(!f)return;
       const d=daysTo(f);
       const hoy=f===today();
@@ -3649,15 +3801,15 @@ function renderAfipTab(){
   const grupos=cfg.grupos;
   let html=`<table style="width:100%;border-collapse:collapse;font-size:13px">
     <thead><tr>
-      <th style="text-align:left;padding:7px 10px;font-size:11px;font-weight:600;color:var(--text3);border-bottom:1px solid var(--border)">Mes</th>
+      <th style="text-align:left;padding:7px 10px;font-size:11px;font-weight:600;color:var(--text3);border-bottom:1px solid var(--border)">Vence en</th>
       ${grupos.map(g=>`<th style="padding:7px 10px;font-size:11px;font-weight:600;color:var(--text3);border-bottom:1px solid var(--border);text-align:center">Term. ${g.label} ${orgBadge}</th>`).join('')}
     </tr></thead><tbody>`;
 
   meses.forEach(m=>{
-    const fechas=grupos.map(g=>getAfip(cfg.key,m,g.term[0]));
+    const fechas=grupos.map(g=>getAfipVence(cfg.key,anioTab,m,g.term[0]));
     if(fechas.every(f=>!f))return;
     const miTerm=grupos.find(g=>g.term.includes(term));
-    const miF=miTerm?getAfip(cfg.key,m,term):null;
+    const miF=miTerm?getAfipVence(cfg.key,anioTab,m,term):null;
     const d=miF?daysTo(miF):null;
     const proximo=d!==null&&d>=0&&d<=7;
     const hoy=miF===today();
@@ -3666,7 +3818,7 @@ function renderAfipTab(){
     html+=`<tr style="${esPasado?'opacity:.35':''}${hoy?';background:var(--danger-light)':proximo?';background:var(--warn-light)':esMesActual?';background:var(--accent-light)':''}">
       <td style="padding:9px 10px;font-weight:${esMesActual?'700':proximo||hoy?'600':'400'};color:${esMesActual?'var(--accent)':'inherit'}">${MESES[m]}${esMesActual?' ←':''}</td>
       ${grupos.map(g=>{
-        const f=getAfip(cfg.key,m,g.term[0]);
+        const f=getAfipVence(cfg.key,anioTab,m,g.term[0]);
         const esMiGrupo=g.term.includes(term);
         const fd=f?daysTo(f):null;
         const fp=fd!==null&&fd>=0&&fd<=7;
@@ -3708,10 +3860,10 @@ function abrirImportAfipDirecto(clienteId){
   sugsImportar=generarSugs(c,mes);sugsClienteId=clienteId;
   document.getElementById('mia-title').textContent=`Vencimientos AFIP — ${c.nombre}`;
   document.getElementById('mia-sub').textContent=`${MESES[mes]} ${new Date().getFullYear()} · CUIT: ${c.cuit} (term. ${term}) · ${c.categoria}`;
-  if(!sugsImportar.length){document.getElementById('sugs-list').innerHTML='<div class="empty"><p>'+(calendarioCargado(new Date().getFullYear(),mes)?'No hay vencimientos AFIP para esta categoría y mes.':'El calendario de '+new Date().getFullYear()+' todavía no está cargado.')+'</p></div>';}
+  if(!sugsImportar.length){document.getElementById('sugs-list').innerHTML='<div class="empty"><p>'+'No hay vencimientos para este cliente y mes.'+(calendarioFaltante(new Date().getFullYear(),mes).length?' Sin fechas cargadas: '+calendarioFaltante(new Date().getFullYear(),mes).join(', ')+'.':'')+'</p></div>';}
   else{
     document.getElementById('sugs-list').innerHTML=sugsImportar.map((s,i)=>{
-      const existe=db.vencimientos.some(v=>v.cliente_id===clienteId&&v.tipo===s.tipo&&v.fecha===s.fecha);
+      const existe=tareaDelMesExiste(clienteId,s.tipo,s.fecha);
       const orgColor=s.org==='ARBA'?'badge-blue':'badge-afip';
       return`<div class="sug-item" style="${existe?'opacity:.55':''}">
         <label><input type="checkbox" id="sug-${i}" ${existe?'disabled':''} ${!existe?'checked':''}><div><div style="font-weight:500;display:flex;align-items:center;gap:6px">${s.tipo} <span class="badge ${orgColor}" style="font-size:9px">${s.org||'ARCA'}</span></div><div style="font-size:11px;color:var(--text3)">Vence: ${fmtDate(s.fecha)}</div></div></label>
@@ -4262,7 +4414,7 @@ function exportarConciliacion(){
     const ws2=XLSX.utils.json_to_sheet(sinPdf.map(row=>({'Emisor':row.razon||'','CUIT':row.cuit||'','Tipo':row.tipo||'','Punto de Venta':row.pdv||'','Número':row.nro||'','Fecha':row.fecha||'','Total':row.importe||0,'Moneda':row.moneda||'ARS'})));
     XLSX.utils.book_append_sheet(wb,ws2,'Sin factura asociada');
   }
-  XLSX.writeFile(wb,'conciliacion_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  XLSX.writeFile(wb,'conciliacion_'+today()+'.xlsx');
 }
 
 function limpiarConciliacion(){
@@ -4291,7 +4443,7 @@ const TAREA_CONFIG={
   // ── Mensuales ──
   'IVA mensual':                     {afipKey:'IVA_RI',          org:'ARCA',   filtro:c=>c.categoria==='Responsable Inscripto'},
   'IIBB — Convenio Multilateral':    {afipKey:'IIBB',            org:'COMARB', filtro:c=>c.iibb_regimen==='cm'},
-  'IIBB — Local':                    {afipKey:'IIBB',            org:'ARBA',   filtro:c=>c.iibb_regimen==='local'},
+  'IIBB — Local':                    {afipKey:'IIBB_ARBA',       org:'ARBA',   filtro:c=>c.iibb_regimen==='local'},
   'IIBB — Régimen Simplificado':     {afipKey:'IIBB',            org:'ARBA',   filtro:c=>c.iibb_regimen==='simplificado'},
   'Monotributo':                     {afipKey:'MONO',            org:'ARCA',   filtro:c=>c.categoria==='Monotributo'},
   'SICORE — Retención Ganancias':    {afipKey:'SICORE',          org:'ARCA',   filtro:c=>!!(c.agente_retencion)},
@@ -4336,7 +4488,7 @@ function renderImportTareaClientes(){
   const rows=candidatos.map(c=>{
     const t=termCuit(c.cuit||'');
     const fecha=t!==null?getAfipVence(cfg.afipKey,new Date().getFullYear(),mes,t):null;
-    const existe=fecha&&db.vencimientos.some(v=>v.cliente_id===c.id&&v.tipo===tipo&&v.fecha===fecha);
+    const existe=fecha&&tareaDelMesExiste(c.id,tipo,fecha);
     return{c,t,fecha,existe};
   }).filter(r=>r.fecha); // solo los que tienen fecha (CUIT completo)
 
@@ -4378,7 +4530,7 @@ async function ejecutarImportTarea(){
     const t=termCuit(c.cuit||'');
     const fecha=t!==null?getAfipVence(cfg.afipKey,new Date().getFullYear(),mes,t):null;
     if(!fecha)return;
-    const existe=db.vencimientos.some(v=>v.cliente_id===c.id&&v.tipo===tipo&&v.fecha===fecha);
+    const existe=tareaDelMesExiste(c.id,tipo,fecha);
     if(existe)return;
     nuevos.push({cliente_id:c.id,tipo,fecha,estado:'pendiente',responsable:'',notas:`Importado en lote — ${MESES[mes]} ${fecha.slice(0,4)}`,origen:'afip',created_by:currentUser.id,user_id:currentUser.id});
   });
@@ -4419,7 +4571,7 @@ function previsualizarMesCompleto(){
     if(t===null){sinCuit.push(c.nombre);return;}
     const sugs=generarSugs(c,mes);
     sugs.forEach(s=>{
-      const existe=db.vencimientos.some(v=>v.cliente_id===c.id&&v.tipo===s.tipo&&v.fecha===s.fecha);
+      const existe=tareaDelMesExiste(c.id,s.tipo,s.fecha);
       todas.push({cliente:c,tipo:s.tipo,fecha:s.fecha,org:s.org,existe});
     });
   });
@@ -4485,7 +4637,7 @@ async function ejecutarMesCompleto(){
     const sugs=generarSugs(c,mes);
     sugs.forEach(s=>{
       // Solo agregar si no existe exactamente esa fecha ya
-      const existeExacto=db.vencimientos.some(v=>v.cliente_id===c.id&&v.tipo===s.tipo&&v.fecha===s.fecha);
+      const existeExacto=tareaDelMesExiste(c.id,s.tipo,s.fecha);
       if(!existeExacto)nuevos.push({
         cliente_id:c.id,tipo:s.tipo,fecha:s.fecha,
         estado:'pendiente',responsable:'',
@@ -4541,30 +4693,14 @@ function getVencimientosDelMes(mes, anio, term){
   const items=[];
   const push=(tipo,fecha,org,detalle)=>{if(fecha&&fecha.startsWith(`${anio}-`)){const[,m]=fecha.split('-');if(parseInt(m)===mes)items.push({tipo,fecha,org,detalle});}};
 
-  // IVA RI
-  push('IVA mensual (RI)',getAfip('IVA_RI',mes,t),'ARCA','Responsable Inscripto');
-  // IIBB
-  push('IIBB — Conv. Multilateral',getAfip('IIBB',mes,t),'ARBA','Convenio Multilateral');
-  // Monotributo
-  push('Monotributo',getAfip('MONO',mes,t),'ARCA','Pequeños contribuyentes');
-  // SICORE
-  push('SICORE — Ganancias',getAfip('SICORE',mes,t),'ARCA','Agentes retención/percepción');
-  // Ganancias y Bienes (solo junio)
-  if(mes===6){
-    push('Ganancias DDJJ Anual',getAfip('GANANCIAS',mes,t),'ARCA','Personas humanas');
-    push('Bienes Personales DDJJ',getAfip('BIENES',mes,t),'ARCA','Personas humanas');
-  }
-
-  // SICORE del mes anterior (vence en este mes) — días 9/10/11
-  // Ya incluido via getAfip('SICORE', mes-1, t) que cae en este mes
-  const mesPrev=mes===1?12:mes-1;
-  const anioP=mes===1?anio-1:anio;
-  const fSicPrev=getAfip('SICORE',mesPrev,t);
-  if(fSicPrev&&fSicPrev.startsWith(`${anio}-${String(mes).padStart(2,'0')}`)){
-    // Already included above if it falls in this month — avoid duplicate
-    const alreadyIn=items.some(i=>i.fecha===fSicPrev&&i.tipo==='SICORE — Ganancias');
-    if(!alreadyIn)push('SICORE — Ganancias (mes ant.)',fSicPrev,'ARCA','Agentes ret./perc. período anterior');
-  }
+  const f=key=>getAfipVence(key,anio,mes,t);
+  push('IVA mensual (RI)',f('IVA_RI'),'ARCA','Responsable Inscripto');
+  push('IIBB — Conv. Multilateral',f('IIBB'),'COMARB','Convenio Multilateral');
+  push('IIBB — Local ARBA',f('IIBB_ARBA'),'ARBA','Contribuyentes locales');
+  push('Monotributo',f('MONO'),'ARCA','Pequeños contribuyentes');
+  push('SICORE — Ganancias',f('SICORE'),'ARCA','Agentes retención/percepción');
+  push('Ganancias DDJJ Anual',f('GANANCIAS_ANUAL'),'ARCA','Personas humanas');
+  push('Bienes Personales DDJJ',f('BIENES_ANUAL'),'ARCA','Personas humanas');
 
   return items.sort((a,b)=>a.fecha.localeCompare(b.fecha));
 }
@@ -4663,18 +4799,7 @@ function openModalCobroFicha(){
 }
 
 function openModalAccesoFicha(){
-  openModalAcceso();
-  setTimeout(()=>{
-    const sel=document.getElementById('macc-cliente');
-    if(sel&&fichaClienteId) sel.value=fichaClienteId;
-  },50);
-}
-
-function fichaFiltrarVenc(filtro, el){
-  fichaVencFiltro=filtro;
-  document.querySelectorAll('#s-ficha-cliente .tab').forEach(t=>t.classList.remove('active'));
-  if(el)el.classList.add('active');
-  renderFichaVenc();
+  openModalAcceso(null,fichaClienteId);
 }
 
 function renderFichaCliente(){
@@ -4791,12 +4916,246 @@ function renderFichaAccesos(){
     <thead><tr><th>Servicio</th><th>Usuario / CUIT</th><th>Contraseña</th><th>Notas</th><th></th></tr></thead>
     <tbody>${accesos.map(a=>`<tr>
       <td style="font-weight:500">${a.servicio||'—'}</td>
-      <td style="font-family:monospace;font-size:12px">${a.usuario||'—'}</td>
-      <td><span style="font-family:monospace;font-size:12px;filter:blur(4px);cursor:pointer;user-select:none" onclick="this.style.filter=this.style.filter?'':'blur(4px)'">${a.password||'—'}</span></td>
-      <td style="color:var(--text3);font-size:12px">${a.notas||'—'}</td>
+      <td style="font-family:monospace;font-size:12px">${esc(a.usuario||'—')}</td>
+      <td><span style="font-family:monospace;font-size:12px;filter:blur(4px);cursor:pointer;user-select:none" onclick="this.style.filter=this.style.filter?'':'blur(4px)'">${esc(a.password||'—')}</span></td>
+      <td style="color:var(--text3);font-size:12px">${esc(a.notas||'—')}</td>
       <td><button class="action-btn" onclick="openModalAcceso('${a.id}')"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4z"/></svg></button></td>
     </tr>`).join('')}</tbody>
   </table></div>`;
+}
+
+// ═══════════════════════════════════════════
+// CALENDARIO PARA ENVIAR AL CLIENTE
+// ═══════════════════════════════════════════
+const CALC_NOMBRES={'IVA mensual':'IVA y Libro IVA Digital','IIBB — Local':'Ingresos Brutos ARBA','IIBB — Convenio Multilateral':'Ingresos Brutos Convenio Multilateral','IIBB — Régimen Simplificado':'Ingresos Brutos Régimen Simplificado','IIBB — Agente de percepción':'Percepciones Ingresos Brutos','SICORE — Retención Ganancias':'SICORE','SICORE — Percepción Ganancias':'SICORE','Cargas Sociales F.931':'Cargas Sociales F.931','Otro':'Otro vencimiento'};
+let calc={id:null,filas:[]};
+function calCliPeriodo(){return {mes:parseInt(document.getElementById('calc-mes').value),anio:parseInt(document.getElementById('calc-anio').value)};}
+function calCliClave(){const {mes,anio}=calCliPeriodo();return `cal_cliente_${currentUser?.id}_${calc.id}_${anio}-${mes}`;}
+function abrirCalCliente(id){
+  const c=db.clientes.find(x=>x.id===id);if(!c)return;
+  calc={id,filas:[]};
+  document.getElementById('calc-cliente').textContent=c.nombre;
+  const h=new Date(),d=new Date(h.getFullYear(),h.getMonth()+(h.getDate()>20?1:0),1); // desde el 21 propone el mes siguiente
+  document.getElementById('calc-mes').innerHTML=MESES.slice(1).map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
+  document.getElementById('calc-anio').innerHTML=[-1,0,1].map(k=>h.getFullYear()+k).map(a=>`<option>${a}</option>`).join('');
+  document.getElementById('calc-mes').value=d.getMonth()+1;
+  document.getElementById('calc-anio').value=d.getFullYear();
+  try{document.getElementById('calc-modelo').value=localStorage.getItem('cal_cliente_modelo')||'mes';}catch(e){}
+  openModal('modal-cal-cliente');
+  calCliArmar();
+  // Las tipografías pueden terminar de cargar después: se vuelve a dibujar
+  Promise.all(['400 30px "DM Sans"','600 30px "DM Sans"','60px "DM Serif Display"'].map(f=>document.fonts.load(f))).then(calCliDibujar).catch(()=>{});
+}
+function calCliArmar(){
+  const c=getCliente(calc.id),{mes,anio}=calCliPeriodo(),t=termCuit(c.cuit),pref=`${anio}-${String(mes).padStart(2,'0')}`;
+  const nombre=tipo=>CALC_NOMBRES[tipo]||tipo.replace(' — ',' ');
+  const filas=[],avisos=[];
+  const agregar=(tipo,fecha,inc,aviso)=>{
+    const texto=nombre(tipo),key=texto+'|'+fecha;
+    if(!filas.some(f=>f.key===key))filas.push({key,fecha,texto,importe:'',inc,aviso:aviso||''});
+  };
+  // 1) tareas cargadas de ese mes (completadas o no)
+  const tareas=db.vencimientos.filter(v=>v.cliente_id===calc.id&&(v.fecha||'').startsWith(pref));
+  const sugs=generarSugs(c,mes,anio);
+  tareas.forEach(v=>{
+    const g=sugs.find(x=>x.tipo===v.tipo);
+    agregar(v.tipo||'Otro',v.fecha,true,g&&g.fecha!==v.fecha?`El calendario cargado dice ${fmtDate(g.fecha)}. Revisá cuál corresponde.`:'');
+  });
+  // 2) obligaciones del cliente según el calendario que todavía no son tareas
+  sugs.forEach(g=>{if(!tareas.some(v=>v.tipo===g.tipo))agregar(g.tipo,g.fecha,true);});
+  // 3) opcionales: aparecen sin marcar, porque el sistema no sabe si le corresponden
+  [['Autónomos','AUTONOMOS'],['Cargas Sociales F.931','F931'],['Anticipo Ganancias','GANANCIAS_PJ']].forEach(([tipo,k])=>{
+    const f=getAfipVence(k,anio,mes,t);
+    if(f&&!tareas.some(v=>v.tipo===tipo))agregar(tipo,f,false);
+  });
+  // Lo que le corresponde y no tiene fecha
+  const falta=[];
+  const controlar=(cond,k,tipo)=>{if(cond&&!getAfipVence(k,anio,mes,t)&&!tareas.some(v=>v.tipo===tipo))falta.push(nombre(tipo));};
+  controlar(c.categoria==='Responsable Inscripto','IVA_RI','IVA mensual');
+  controlar(c.categoria==='Monotributo','MONO','Monotributo');
+  controlar(c.iibb_regimen==='local','IIBB_ARBA','IIBB — Local');
+  controlar(c.iibb_regimen==='cm','IIBB','IIBB — Convenio Multilateral');
+  controlar(c.iibb_regimen==='simplificado','IIBB','IIBB — Régimen Simplificado');
+  controlar(c.agente_retencion||c.agente_percepcion_ganancias,'SICORE','SICORE — Retención Ganancias');
+  controlar(c.agente_percepcion,'IIBB','IIBB — Agente de percepción');
+  if(t===null)avisos.push('El cliente no tiene el CUIT completo: no se pueden calcular sus fechas.');
+  else if(falta.length)avisos.push(`Sin fecha cargada para ${esc(falta.join(', '))}. Agregala a mano antes de enviar.`);
+  document.getElementById('calc-avisos').innerHTML=avisos.map(a=>`<div class="alert alert-danger">⚠ ${a}</div>`).join('');
+  // Cambios hechos antes para este cliente y mes
+  let g={};try{g=JSON.parse(localStorage.getItem(calCliClave())||'{}')||{};}catch(e){}
+  (g.filas||[]).forEach(x=>{
+    const f=filas.find(y=>y.key===x.key);
+    if(f)Object.assign(f,{fecha:x.fecha,texto:x.texto,importe:x.importe,inc:x.inc});
+    else if(x.manual)filas.push(x);
+  });
+  document.getElementById('calc-notas').value=g.notas||'';
+  calc.filas=filas.sort((a,b)=>(a.fecha||'9').localeCompare(b.fecha||'9'));
+  calCliFilas();calCliDibujar();
+}
+function calCliFilas(){
+  const el=document.getElementById('calc-filas');
+  el.innerHTML=calc.filas.map((f,i)=>`<div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input type="checkbox" ${f.inc?'checked':''} style="width:auto" title="Mostrar en el calendario" onchange="calCliCambio(${i},'inc',this.checked)">
+      <input type="date" value="${esc(f.fecha)}" style="width:145px;font-size:13px" onchange="calCliCambio(${i},'fecha',this.value)">
+      <input type="text" value="${esc(f.texto)}" placeholder="Ej: Tasa Seguridad e Higiene" style="flex:1;min-width:180px;font-size:13px" oninput="calCliCambio(${i},'texto',this.value)">
+      <input type="number" value="${esc(f.importe)}" placeholder="Importe $" step="0.01" style="width:130px;font-size:13px;text-align:right" oninput="calCliCambio(${i},'importe',this.value)">
+      ${f.manual?`<button class="action-btn del" title="Quitar" onclick="calc.filas.splice(${i},1);calCliFilas();calCliCambio()">✕</button>`:''}
+    </div>
+    ${f.aviso?`<div style="font-size:11px;color:var(--danger);margin:2px 0 0 26px">⚠ ${esc(f.aviso)}</div>`:''}
+  </div>`).join('')||'<div class="empty" style="padding:1rem"><p>Sin vencimientos para este mes. Podés agregarlos a mano.</p></div>';
+}
+function calCliCambio(i,campo,valor){
+  if(i!==undefined)calc.filas[i][campo]=valor;
+  try{localStorage.setItem(calCliClave(),JSON.stringify({filas:calc.filas,notas:document.getElementById('calc-notas').value}));}catch(e){}
+  calCliDibujar();
+}
+function calCliAgregar(){
+  const {mes,anio}=calCliPeriodo();
+  calc.filas.push({key:'m'+Date.now(),manual:true,fecha:`${anio}-${String(mes).padStart(2,'0')}-01`,texto:'',importe:'',inc:true});
+  calCliFilas();calCliCambio();
+}
+function calCliRestablecer(){
+  if(!confirm('¿Descartar los cambios de este calendario?'))return;
+  localStorage.removeItem(calCliClave());calCliArmar();
+}
+const CALC_GRUPOS={
+  nac:{n:'Nacional (ARCA)',c:'#2d5016',b:'#e4eed9'},
+  prov:{n:'Ingresos Brutos',c:'#9a4a17',b:'#fae5d6'},
+  mun:{n:'Municipal',c:'#1f5480',b:'#dceaf6'},
+  otro:{n:'Otros',c:'#55504a',b:'#ebe9e4'}
+};
+function calCliGrupo(t){
+  if(/ingresos brutos|iibb|arba|agip/i.test(t))return 'prov';
+  if(/tasa|municip/i.test(t))return 'mun';
+  if(/iva|monotributo|sicore|ganancias|bienes personales|aut[oó]nomo|931|cargas sociales|arca|afip/i.test(t))return 'nac';
+  return 'otro';
+}
+function calCliDibujar(){
+  if(!calc.id)return;
+  const c=getCliente(calc.id),{mes,anio}=calCliPeriodo(),pref=`${anio}-${String(mes).padStart(2,'0')}`,t=termCuit(c.cuit);
+  const lista=document.getElementById('calc-modelo').value==='lista';
+  const cv=document.getElementById('calc-canvas'),x=cv.getContext('2d'),W=lista?1080:1680,M=lista?56:64;
+  const VERDE='#2d5016',TXT='#23211e',GRIS='#77716a',LINEA='#e3e0d9';
+  const sans=(px,p=400)=>{x.font=`${p} ${px}px "DM Sans", Arial, sans-serif`;},serif=px=>{x.font=`400 ${px}px "DM Serif Display", Georgia, serif`;};
+  const txt=(s,X,Y,col,al='left')=>{x.fillStyle=col;x.textAlign=al;x.fillText(s,X,Y);};
+  const caja=(X,Y,w,h,rad,col)=>{x.fillStyle=col;x.beginPath();x.roundRect(X,Y,w,h,rad);x.fill();};
+  const linea=Y=>{x.fillStyle=LINEA;x.fillRect(M,Y,W-2*M,2);};
+  const partir=(s,ancho)=>{
+    const out=[];let l='';
+    String(s).split(/\s+/).filter(Boolean).forEach(w=>{
+      while(x.measureText(w).width>ancho){let n=w.length;while(n>1&&x.measureText(w.slice(0,n)).width>ancho)n--;if(l){out.push(l);l='';}out.push(w.slice(0,n));w=w.slice(n);}
+      const p=l?l+' '+w:w;if(x.measureText(p).width>ancho){out.push(l);l=w;}else l=p;
+    });
+    if(l)out.push(l);return out;
+  };
+  const pesos=v=>Number(v)?'$ '+Number(v).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';
+  const items=calc.filas.filter(f=>f.inc&&f.texto.trim()&&(f.fecha||'').startsWith(pref)).sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(f=>({d:parseInt(f.fecha.slice(8)),t:f.texto.trim(),imp:pesos(f.importe),g:CALC_GRUPOS[calCliGrupo(f.texto)],f:f.fecha.slice(8)+'/'+f.fecha.slice(5,7)}));
+  const dias={};items.forEach(i=>(dias[i.d]=dias[i.d]||[]).push(i));
+  const grupos=Object.values(CALC_GRUPOS).filter(g=>items.some(i=>i.g===g));
+  // ── medidas ──
+  // Nombre en hasta dos renglones
+  const nombre=c.nombre||'',anchoN=lista?W-2*M:780;
+  let nPx=lista?36:40,nL;for(;;nPx-=2){sans(nPx,600);nL=partir(nombre,anchoN);if(nL.length<=(nPx>30?1:2)||nPx<=20)break;}
+  if(nL.length>2)nL=[nL[0],nL[1]+'…'];
+  const HEAD=lista?(nL.length>1?346:310):210;
+  sans(28);const notas=document.getElementById('calc-notas').value.split('\n').map(n=>n.trim()).filter(Boolean);
+  const conImp=lista?[]:items.filter(i=>i.imp),dos=conImp.length&&notas.length,GAP=72;
+  const colW=dos?(W-2*M-GAP)/2:Math.min(W-2*M,lista?W:1100);
+  sans(27);const nl=notas.map(n=>partir(n,(dos?colW:W-2*M)-30));
+  const hNot=notas.length?62+nl.reduce((a,l)=>a+l.length*37+10,0):0,hImp=conImp.length?62+conImp.length*47:0,hPie=Math.max(hNot,hImp);
+  const CW=(W-2*M)/7,off=new Date(anio,mes-1,1).getDay(),nd=new Date(anio,mes,0).getDate(),sem=Math.ceil((off+nd)/7);
+  let cuerpo=0,RH=[];
+  const PX=lista?32:25,LH=lista?40:31;
+  items.forEach(i=>{
+    if(lista){sans(30,600);const w=i.imp?x.measureText(i.imp).width+36:0;sans(PX,600);i.l=partir(i.t,W-2*M-150-56-w);i.h=i.l.length*LH+36;}
+    else{sans(PX,600);i.l=partir(i.t,CW-44);i.h=i.l.length*LH+(i.imp?32:0)+22;}
+  });
+  const altoDia=d=>(dias[d]||[]).reduce((a,i)=>a+i.h+10,0);
+  if(lista)cuerpo=Object.keys(dias).reduce((a,d)=>a+Math.max(altoDia(d)-10,104)+44,0)+16||140;
+  else{RH=[...Array(sem)].map((_,k)=>Math.max(126,...[...Array(7)].map((_,q)=>{const d=k*7+q-off+1;return dias[d]?altoDia(d)+72:0;})));cuerpo=70+RH.reduce((a,b)=>a+b,0);}
+  const H=HEAD+24+cuerpo+(hPie?44+hPie:0)+(lista?150:110);
+  cv.width=W;cv.height=H;cv.style.width=lista?'min(100%,520px)':'100%';
+  x.textBaseline='alphabetic';x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  // ── encabezado ──
+  x.fillStyle=VERDE;x.fillRect(0,0,W,HEAD);
+  const suave='#c9dab8',ter=t!==null?`CUIT terminado en ${t}`:'';
+  sans(lista?28:27,500);txt('Calendario de vencimientos',M,lista?66:68,suave);
+  serif(lista?88:92);txt(`${MESES[mes]} ${anio}`,M-3,lista?150:158,'#fff');
+  sans(nPx,600);
+  nL.forEach((l,k)=>lista?txt(l,M,218+k*36,'#fff'):txt(l,W-M,(ter?116:156)-(nL.length-1-k)*(nPx+6),'#fff','right'));
+  sans(27);if(lista)txt(ter,M,HEAD-46,suave);else txt(ter,W-M,158,suave,'right');
+  let y=HEAD+24;
+  // ── modelo lista ──
+  if(lista){
+    if(!items.length){sans(30);txt('Sin vencimientos este mes',W/2,y+80,GRIS,'center');}
+    let yy=y+22;
+    Object.keys(dias).map(Number).sort((a,b)=>a-b).forEach((d,k)=>{
+      const h=Math.max(altoDia(d)-10,104);
+      if(k)linea(yy-22);
+      serif(76);txt(d,M+55,yy+62,TXT,'center');
+      sans(25,500);txt(['dom','lun','mar','mié','jue','vie','sáb'][new Date(anio,mes-1,d).getDay()],M+55,yy+97,GRIS,'center');
+      let q=yy+(h-altoDia(d)+10)/2;
+      dias[d].forEach(i=>{
+        caja(M+150,q,W-2*M-150,i.h,16,i.g.b);
+        sans(PX,600);i.l.forEach((l,n)=>txt(l,M+178,q+18+29+n*LH,i.g.c));
+        if(i.imp){sans(30,600);txt(i.imp,W-M-28,q+i.h/2+11,i.g.c,'right');}
+        q+=i.h+10;
+      });
+      yy+=h+44;
+    });
+  }else{
+  // ── modelo mes ──
+    ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'].forEach((n,k)=>{sans(25,500);txt(n,M+CW*k+14,y+42,k%6?TXT:GRIS);});
+    let yy=y+66;
+    RH.forEach((h,k)=>{
+      linea(yy);
+      for(let q=0;q<7;q++){
+        const d=k*7+q-off+1;if(d<1||d>nd)continue;
+        const X=M+CW*q;
+        if(dias[d]){
+          caja(X+8,yy+13,46,40,20,VERDE);sans(26,600);txt(d,X+31,yy+42,'#fff','center');
+          let z=yy+62;
+          dias[d].forEach(i=>{
+            caja(X+6,z,CW-12,i.h,12,i.g.b);
+            sans(PX,600);i.l.forEach((l,n)=>txt(l,X+20,z+34+n*LH,i.g.c));
+            if(i.imp){sans(24);txt(i.imp,X+20,z+34+i.l.length*LH,i.g.c);}
+            z+=i.h+10;
+          });
+        }else{sans(26);txt(d,X+14,yy+42,q%6?'#4d4842':'#aaa49b');}
+      }
+      yy+=h;
+    });
+    linea(yy);
+  }
+  y+=cuerpo;
+  // ── importes y notas ──
+  if(hPie){
+    y+=44;if(lista)linea(y-32);
+    if(conImp.length){
+      serif(38);txt('Importes a pagar',M,y+30,TXT);
+      conImp.forEach((i,k)=>{const Y=y+88+k*47;sans(27,600);txt(i.f,M,Y,GRIS);const a=x.measureText(i.imp).width;txt(i.imp,M+colW,Y,TXT,'right');sans(27);let n=i.t;while(n.length>3&&x.measureText(n+'…').width>colW-120-a)n=n.slice(0,-1);txt(n===i.t?n:n.trim()+'…',M+92,Y,TXT);});
+    }
+    if(notas.length){
+      const X=dos?M+colW+GAP:M;serif(38);txt('Para tener en cuenta',X,y+30,TXT);
+      let Y=y+88;nl.forEach(l=>{x.fillStyle=VERDE;x.beginPath();x.arc(X+6,Y-9,5,0,7);x.fill();sans(27);l.forEach(z=>{txt(z,X+30,Y,TXT);Y+=37;});Y+=10;});
+    }
+    y+=hPie;
+  }
+  // ── referencias y aviso ──
+  let X=M;const py=H-(lista?92:44);
+  grupos.forEach(g=>{caja(X,py-19,24,24,7,g.b);x.strokeStyle=g.c;x.lineWidth=2;x.stroke();sans(23);txt(g.n,X+35,py+1,TXT);X+=35+x.measureText(g.n).width+34;});
+  sans(22);txt('Fechas sujetas a prórrogas de los organismos.',lista?M:W-M,H-44,GRIS,lista?'left':'right');
+}
+function calCliImagen(){calCliDibujar();return new Promise((ok,no)=>document.getElementById('calc-canvas').toBlob(b=>b?ok(b):no(new Error('sin imagen')),'image/png'));}
+async function calCliDescargar(){
+  const {mes,anio}=calCliPeriodo(),u=URL.createObjectURL(await calCliImagen()),a=document.createElement('a');
+  a.href=u;a.download=`Calendario ${MESES[mes]} ${anio} - ${(getCliente(calc.id).nombre||'cliente').replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/ +/g,' ').trim()}.png`;
+  a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Imagen descargada ✓');
+}
+async function calCliCopiar(){
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':calCliImagen()})]);toast('Imagen copiada: pegala en WhatsApp o en el mail ✓');}
+  catch(e){toast('Este navegador no permite copiar la imagen. Usá "Descargar imagen".');}
 }
 
 // ═══════════════════════════════════════════
@@ -4805,8 +5164,8 @@ function renderFichaAccesos(){
 function renderAvisoCalendario(){
   const el=document.getElementById('alert-calendario');if(!el)return;
   const h=new Date(),prox=new Date(h.getFullYear(),h.getMonth()+1,1);
-  const falta=[h,prox].find(d=>!calendarioCargado(d.getFullYear(),d.getMonth()+1));
-  el.innerHTML=falta?`<div class="alert alert-danger">⚠ Falta cargar el calendario de vencimientos ${falta.getFullYear()}. Desde ${MESES[falta.getMonth()+1].toLowerCase()} no se generarán todas las tareas automáticas: cargalas a mano hasta actualizarlo.</div>`:'';
+  const falta=[h,prox].map(d=>({d,f:calendarioFaltante(d.getFullYear(),d.getMonth()+1)})).filter(x=>x.f.length);
+  el.innerHTML=falta.length?`<div class="alert alert-danger">⚠ Faltan fechas en el calendario. Cargá estas tareas a mano — ${falta.map(x=>`<strong>${MESES[x.d.getMonth()+1]} ${x.d.getFullYear()}</strong>: ${x.f.join(', ')}`).join(' · ')}.</div>`:'';
 }
 function renderDashboard(){
   renderAvisoCalendario();
@@ -4967,6 +5326,8 @@ function ganConfirmarReiniciar(){
   ganRecalcular();
 
   document.getElementById('gan-modal-reiniciar').remove();
+  const od=document.getElementById('gr-otros-desc');if(od)od.value='';
+  ganGuardar();
   toast('🔄 DDJJ reiniciada — todos los datos fueron eliminados','ok');
 }
 
@@ -5060,8 +5421,7 @@ function patRecalcular(){
   const variacion     = patrimonioCie - patrimonioIni;
 
   // Ingresos gravados: base imponible neta
-  const baseEl = document.getElementById('ded-res-base');
-  const baseImponible = baseEl ? (parsePesos(baseEl.textContent)||0) : 0;
+  const baseImponible = GAN.baseImponible || 0;
 
   // Ingresos no alcanzados: tomados del panel resultado
   const monoIngresos = parseFloat(document.getElementById('gr-mono-ingresos')?.value||0)||0;
@@ -5081,11 +5441,14 @@ function patRecalcular(){
   const esNegativo    = consumoCalc < 0;
 
   const rentaConsumida = variacion + totalConsumos;
-  const diferencia     = baseImponible - rentaConsumida;
+  // Fondos disponibles (misma fórmula del consumo) menos lo aplicado: negativo = patrimonio sin justificar
+  let diferencia       = baseImponible + totalNoAlc - incJustif - rentaConsumida;
+  if(Math.abs(diferencia) < 0.01) diferencia = 0;
+  GAN.calcPat = { patrimonioIni, patrimonioCie, totalConsumos };
 
   // ── Totales tabla ──
-  const totIni = pat.reduce((s,r)=>s+r.inicio,0);
-  const totCie = pat.reduce((s,r)=>s+r.cierre,0);
+  const totIni = patrimonioIni; // las deudas restan
+  const totCie = patrimonioCie;
   const totVar = totCie - totIni;
   const set = (id,v) => { const el=document.getElementById(id); if(el) el.textContent=fmtPesos(v); };
   set('pat-tot-ini', totIni);
@@ -5120,6 +5483,8 @@ function patRecalcular(){
   set('pat-r-cons',  totalConsumos);
   set('pat-r-total', rentaConsumida);
   set('pat-r-base',  baseImponible);
+  set('pat-r-noalc', totalNoAlc);
+  set('pat-r-just',  incJustif);
   set('pat-r-rca',   rentaConsumida);
   set('pat-r-dif',   diferencia);
   const difEl = document.getElementById('pat-r-dif');
@@ -5135,7 +5500,7 @@ function patRecalcular(){
     } else if(diferencia >= 0){
       sem.style.background = 'var(--ok-light)';
       sem.style.color = 'var(--ok)';
-      sem.textContent = '✅ La ganancia declarada justifica el patrimonio';
+      sem.textContent = '✅ Los ingresos cargados alcanzan para justificar el patrimonio';
     } else {
       sem.style.background = 'var(--danger-light)';
       sem.style.color = 'var(--danger)';
@@ -5329,7 +5694,37 @@ function ganAutoIvaVentas(){
   if(el){ el.value = total.toFixed(2); ganRecalcular(); }
 }
 
+// ── BORRADOR: se guarda en este navegador, por usuario ───────────
+const GAN_CAMPOS=['gr-devoluciones','gr-exist-ini','gr-exist-fin','gr-amortizaciones','gr-previsiones','gr-otros-ded','gr-aj-inflacion','gr-aj-cambio','gr-renta-fin','gr-quebrantos','gr-otros-aj','gr-mono-ingresos','gr-mono-cuotas','gr-dep-bruto','gr-dep-retenciones','gr-dep-aportes','gr-alq-bruto','gr-alq-retenciones','gr-otros-noalc','gr-iva-otros-ventas','gr-otros-desc','pat-inc-justif'];
+function ganClave(){return `gan_borrador_${currentUser?.id||'local'}`;}
+function ganGuardar(){
+  if(GAN.usuario!==currentUser?.id)return; // todavía no se cargó el borrador de este usuario
+  const campos={};GAN_CAMPOS.forEach(id=>{const e=document.getElementById(id);if(e)campos[id]=e.value;});
+  try{
+    localStorage.setItem(ganClave(),JSON.stringify({ventas:GAN.ventas,compras:GAN.compras,deducciones:GAN.deducciones,patrimonio:GAN.patrimonio,campos}));
+    GAN.errorGuardado=false;
+  }catch(e){GAN.errorGuardado=true;}
+  ganRenderAviso();
+}
+let ganTimer=null;
+function ganGuardarLuego(){clearTimeout(ganTimer);ganTimer=setTimeout(ganGuardar,300);}
+['input','change','click'].forEach(ev=>document.getElementById('s-ganancias').addEventListener(ev,ganGuardarLuego));
+window.addEventListener('pagehide',()=>{if(ganTimer)ganGuardar();});
+function ganCargarBorrador(){
+  if(GAN.usuario===currentUser?.id)return;
+  let b={};try{b=JSON.parse(localStorage.getItem(ganClave())||'{}')||{};}catch(e){}
+  GAN.ventas=b.ventas||[];GAN.compras=b.compras||[];GAN.deducciones=b.deducciones||[];GAN.patrimonio=b.patrimonio||[];
+  GAN_CAMPOS.forEach(id=>{const e=document.getElementById(id);if(e)e.value=b.campos?.[id]??(id==='gr-otros-desc'?'':0);});
+  GAN.usuario=currentUser?.id;
+}
+function ganRenderAviso(){
+  const el=document.getElementById('gan-alert');if(!el)return;
+  const sin=GAN.compras.filter(c=>!c.clasif);
+  el.innerHTML=(GAN.errorGuardado?`<div class="alert alert-danger">⚠ No se pudo guardar el borrador en este navegador. Descargá el Excel antes de cerrar.</div>`:`<div class="alert alert-afip" style="font-size:12px">💾 El borrador se guarda solo en este navegador, de a una DDJJ por vez. Descargá el Excel como respaldo.</div>`)
+    +(sin.length?`<div class="alert alert-danger">⚠ ${sin.length} compra${sin.length>1?'s':''} sin clasificar: no se descuenta${sin.length>1?'n':''} del resultado hasta que elijas Costo, Deducible o No Deducible.</div>`:'');
+}
 function ganInit(){
+  ganCargarBorrador();
   if(!GAN.deducciones.length){
     GAN.deducciones = DEDUCCIONES_LIG.map(d=>({...d}));
   }
@@ -5430,11 +5825,39 @@ const GAN_REGLAS = [
   { clasif:'Deducible', kw:['sueldo','sueldos','salario','salarios','jornal','afip cargas','afip contribuciones','contribuciones patronales','obra social empleados','art ','aseguradora de riesgos'] },
 ];
 
+// ── NOTAS DE CRÉDITO: se guardan en negativo, así restan en todos los totales ──
+function esNotaCredito(tipo){
+  const t=String(tipo||'').trim();
+  if(/nota\s+de\s+cr[eé]dito/i.test(t)||/^NC/i.test(t))return true;
+  const cod=t.match(/^0*(\d{1,3})(?!\d)/);
+  return !!cod&&[3,8,13,21,53,110,112,113,114,119,203,208,213].includes(parseInt(cod[1]));
+}
+const GAN_IMPORTES=['neto','iva','iva21','iva105','noGrav','exento','otrosImp','total'];
+function ganSigno(item,valor){const n=parseFloat(valor)||0;return esNotaCredito(item.tipo)?-Math.abs(n):n;}
+function ganNormalizarNC(item){if(esNotaCredito(item.tipo))GAN_IMPORTES.forEach(k=>{if(item[k])item[k]=-Math.abs(item[k]);});return item;}
+function ganCambiarTipo(lista,i,tipo){
+  const it=GAN[lista][i];
+  if(esNotaCredito(it.tipo)!==esNotaCredito(tipo))GAN_IMPORTES.forEach(k=>{if(it[k])it[k]=-it[k];});
+  it.tipo=tipo;
+  lista==='ventas'?ganRenderVentas():ganRenderCompras();
+  ganRecalcular();
+}
+function ganOpcionesTipo(base,actual){return (base.includes(actual)||!actual?base:[...base,actual]).map(t=>`<option value="${esc(t)}" ${t===actual?'selected':''}>${esc(t)}</option>`).join('');}
+// Importe desde Excel: número tal cual, o texto en formato argentino (1.234,56) o inglés (1,234.56)
+function ganNum(v){
+  if(typeof v==='number')return v;
+  let t=String(v??'').replace(/[^0-9.,\-]/g,'');if(!t)return 0;
+  const c=t.lastIndexOf(','),p=t.lastIndexOf('.');
+  if(c>=0&&p>=0)t=c>p?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');
+  else if(c>=0)t=t.split(',').length>2?t.replace(/,/g,''):t.replace(',','.');
+  else if(p>=0&&(t.split('.').length>2||/\.\d{3}$/.test(t)))t=t.replace(/\./g,'');
+  return parseFloat(t)||0;
+}
 function ganAutoClasificar(desc){
   if(!desc) return '';
   const d = desc.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   for(const regla of GAN_REGLAS){
-    if(regla.kw.some(k => d.includes(k.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))){
+    if(regla.kw.some(k => (' '+d.replace(/[^a-z0-9]+/g,' ')+' ').includes(' '+k.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()+' '))){
       return regla.clasif;
     }
   }
@@ -5454,7 +5877,7 @@ function ganAutoClasificarTodas(){
   ganActualizarSubtotCompras();
   ganRecalcular();
   if(cambiadas > 0)
-    toast(`✨ ${cambiadas} comprobante${cambiadas!==1?'s':''} auto-clasificado${cambiadas!==1?'s':''}`, 'ok');
+    toast(`✨ ${cambiadas} comprobante${cambiadas!==1?'s':''} con clasificación sugerida: revisala`, 'ok');
   else
     toast('ℹ️ No se encontraron coincidencias en las filas sin clasificar', 'ok');
 }
@@ -5518,42 +5941,42 @@ function ganParsearArchivoIVA(arrayBuffer, modo){
     // Neto gravado: usar columnas por alícuota o total
     let neto = 0;
     if(iN21>=0||iN105>=0||iN5>=0||iN25>=0||iN27>=0)
-      neto = parsePesos(r[iN21])+parsePesos(r[iN105])+parsePesos(r[iN5])+parsePesos(r[iN25])+parsePesos(r[iN27]);
-    else if(iNTot>=0) neto = parsePesos(r[iNTot]);
+      neto = ganNum(rRaw[iN21])+ganNum(rRaw[iN105])+ganNum(rRaw[iN5])+ganNum(rRaw[iN25])+ganNum(rRaw[iN27]);
+    else if(iNTot>=0) neto = ganNum(rRaw[iNTot]);
 
     // IVA: por alícuota o total
-    const iva21=parsePesos(r[iIVA21]), iva105=parsePesos(r[iIVA105]);
-    const iva5=parsePesos(r[iIVA5]),   iva25=parsePesos(r[iIVA25]), iva27=parsePesos(r[iIVA27]);
+    const iva21=ganNum(rRaw[iIVA21]), iva105=ganNum(rRaw[iIVA105]);
+    const iva5=ganNum(rRaw[iIVA5]),   iva25=ganNum(rRaw[iIVA25]), iva27=ganNum(rRaw[iIVA27]);
     let ivaTotal = iva21+iva105+iva5+iva25+iva27;
-    if(!ivaTotal && iIVATot>=0) ivaTotal = parsePesos(r[iIVATot]);
+    if(!ivaTotal && iIVATot>=0) ivaTotal = ganNum(rRaw[iIVATot]);
 
     // Columnas extra
-    const noGrav   = parsePesos(r[iNoGrav]);
-    const exento   = parsePesos(r[iExento]);
-    const percNac  = parsePesos(r[iPercNac]);
-    const percIIBB = parsePesos(r[iPercIIBB]);
-    const percMun  = parsePesos(r[iPercMun]);
-    const percNoCat= parsePesos(r[iPercNoCat]);
-    const impInt   = parsePesos(r[iImpInt]);
-    const otrosTrib= parsePesos(r[iOtrosTrib]);
-    const percIVA  = parsePesos(r[iPercIVA]);
+    const noGrav   = ganNum(rRaw[iNoGrav]);
+    const exento   = ganNum(rRaw[iExento]);
+    const percNac  = ganNum(rRaw[iPercNac]);
+    const percIIBB = ganNum(rRaw[iPercIIBB]);
+    const percMun  = ganNum(rRaw[iPercMun]);
+    const percNoCat= ganNum(rRaw[iPercNoCat]);
+    const impInt   = ganNum(rRaw[iImpInt]);
+    const otrosTrib= ganNum(rRaw[iOtrosTrib]);
+    const percIVA  = ganNum(rRaw[iPercIVA]);
     const otrosImp = percNac + percIIBB + percMun + percNoCat + impInt + otrosTrib + percIVA;
 
-    const total = parsePesos(r[iTot]) || (neto + ivaTotal + noGrav + exento + otrosImp);
+    const total = ganNum(rRaw[iTot]) || (neto + ivaTotal + noGrav + exento + otrosImp);
     if(!total && !neto) continue;
 
     const fechaRaw = iF>=0?(rRaw[iF]!==undefined?rRaw[iF]:r[iF]):'';
     if(modo==='ventas'){
-      GAN.ventas.push({ fecha:ganParseFecha(fechaRaw), desc:iD>=0?String(r[iD]):'',
+      GAN.ventas.push(ganNormalizarNC({ fecha:ganParseFecha(fechaRaw), desc:iD>=0?String(r[iD]):'',
         tipo:iT>=0?String(r[iT]):'FA',
         neto, iva21:iva21+iva27, iva105:iva105+iva5+iva25,
-        noGrav, exento, otrosImp, total });
+        noGrav, exento, otrosImp, total }));
     } else {
-      GAN.compras.push({ fecha:ganParseFecha(fechaRaw), desc:iD>=0?String(r[iD]):'',
+      GAN.compras.push(ganNormalizarNC({ fecha:ganParseFecha(fechaRaw), desc:iD>=0?String(r[iD]):'',
         tipo:iT>=0?String(r[iT]):'FA',
         neto, iva:ivaTotal,
         noGrav, exento, otrosImp, total,
-        clasif:'Deducible', obs:'' });
+        clasif:'', obs:'' }));
     }
     added++;
   }
@@ -5580,6 +6003,7 @@ function ganImportarVentas(input){
         input.value='';
         ganRenderVentas();
         ganRecalcular();
+        ganGuardar();
         toast(`✅ ${totalAgregados} comprobante${totalAgregados!==1?'s':''} importados desde ${files.length} archivo${files.length>1?'s':''}<br><span style="font-size:11px;opacity:.85">${resumen.join(' &nbsp;·&nbsp; ')}</span>`,'ok');
       }
     };
@@ -5607,6 +6031,7 @@ function ganImportarCompras(input){
         input.value='';
         ganRenderCompras();
         ganRecalcular();
+        ganGuardar();
         toast(`✅ ${totalAgregados} comprobante${totalAgregados!==1?'s':''} importados desde ${files.length} archivo${files.length>1?'s':''}<br><span style="font-size:11px;opacity:.85">${resumen.join(' &nbsp;·&nbsp; ')}</span>`,'ok');
       }
     };
@@ -5647,16 +6072,16 @@ function ganRenderVentas(){
   tbody.innerHTML = GAN.ventas.map((v,i)=>`
     <tr>
       <td><input type="date" value="${v.fecha}" style="width:120px;font-size:12px" onchange="GAN.ventas[${i}].fecha=this.value;ganRecalcular()"></td>
-      <td><input type="text" value="${v.desc||''}" style="font-size:12px" onchange="GAN.ventas[${i}].desc=this.value"></td>
-      <td><select style="font-size:12px;width:80px" onchange="GAN.ventas[${i}].tipo=this.value">
-        ${['FA','FB','NCA','NCB','NDA','NDB'].map(t=>`<option ${t===v.tipo?'selected':''}>${t}</option>`).join('')}
+      <td><input type="text" value="${esc(v.desc||'')}" style="font-size:12px" onchange="GAN.ventas[${i}].desc=this.value"></td>
+      <td><select style="font-size:12px;width:80px" onchange="ganCambiarTipo('ventas',${i},this.value)">
+        ${ganOpcionesTipo(['FA','FB','FC','NCA','NCB','NCC','NDA','NDB','NDC'],v.tipo)}
       </select></td>
-      <td style="text-align:right"><input type="number" value="${v.neto||0}" style="width:100px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].neto=parseFloat(this.value)||0;${recalcTotal(i)}"></td>
-      <td style="text-align:right"><input type="number" value="${v.iva21||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].iva21=parseFloat(this.value)||0;${recalcTotal(i)}"></td>
-      <td style="text-align:right"><input type="number" value="${v.iva105||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].iva105=parseFloat(this.value)||0;${recalcTotal(i)}"></td>
-      <td style="text-align:right"><input type="number" value="${v.noGrav||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].noGrav=parseFloat(this.value)||0;${recalcTotal(i)}"></td>
-      <td style="text-align:right"><input type="number" value="${v.exento||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].exento=parseFloat(this.value)||0;${recalcTotal(i)}"></td>
-      <td style="text-align:right"><input type="number" value="${v.otrosImp||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].otrosImp=parseFloat(this.value)||0;${recalcTotal(i)}"></td>
+      <td style="text-align:right"><input type="number" value="${v.neto||0}" style="width:100px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].neto=ganSigno(GAN.ventas[${i}],this.value);${recalcTotal(i)}"></td>
+      <td style="text-align:right"><input type="number" value="${v.iva21||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].iva21=ganSigno(GAN.ventas[${i}],this.value);${recalcTotal(i)}"></td>
+      <td style="text-align:right"><input type="number" value="${v.iva105||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].iva105=ganSigno(GAN.ventas[${i}],this.value);${recalcTotal(i)}"></td>
+      <td style="text-align:right"><input type="number" value="${v.noGrav||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].noGrav=ganSigno(GAN.ventas[${i}],this.value);${recalcTotal(i)}"></td>
+      <td style="text-align:right"><input type="number" value="${v.exento||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].exento=ganSigno(GAN.ventas[${i}],this.value);${recalcTotal(i)}"></td>
+      <td style="text-align:right"><input type="number" value="${v.otrosImp||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.ventas[${i}].otrosImp=ganSigno(GAN.ventas[${i}],this.value);${recalcTotal(i)}"></td>
       <td style="text-align:right;font-weight:600">${fmtPesos(v.total)}</td>
       <td><button class="action-btn del" onclick="GAN.ventas.splice(${i},1);ganRenderVentas();ganRecalcular()" title="Eliminar">
         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
@@ -5698,7 +6123,7 @@ function ganRenderCompras(){
     GAN.compras.filter(c=>c.clasif===GAN.filtroCompras);
   const idxMap = datos.map(d=>GAN.compras.indexOf(d));
 
-  if(!GAN.compras.length){ tbody.innerHTML=''; empty.style.display='block'; ganActualizarSubtotCompras(); return; }
+  if(!GAN.compras.length){ tbody.innerHTML=''; empty.style.display='block'; ganActualizarSubtotCompras(); ganActualizarTotCompras(); return; }
   empty.style.display='none';
 
   const recalcTotal = i => `GAN.compras[${i}].total=GAN.compras[${i}].neto+GAN.compras[${i}].iva+(GAN.compras[${i}].noGrav||0)+(GAN.compras[${i}].exento||0)+(GAN.compras[${i}].otrosImp||0);ganRenderCompras();ganRecalcular()`;
@@ -5708,15 +6133,15 @@ function ganRenderCompras(){
     const bg = clsColor[c.clasif]||clsColor[''];
     return `<tr>
       <td><input type="date" value="${c.fecha}" style="width:120px;font-size:12px" onchange="GAN.compras[${i}].fecha=this.value"></td>
-      <td><input type="text" value="${c.desc||''}" style="font-size:12px" onchange="GAN.compras[${i}].desc=this.value"></td>
-      <td><select style="font-size:12px;width:80px" onchange="GAN.compras[${i}].tipo=this.value">
-        ${['FA','FB','NCA','NCB','Ticket','Otro'].map(t=>`<option ${t===c.tipo?'selected':''}>${t}</option>`).join('')}
+      <td><input type="text" value="${esc(c.desc||'')}" style="font-size:12px" onchange="GAN.compras[${i}].desc=this.value"></td>
+      <td><select style="font-size:12px;width:80px" onchange="ganCambiarTipo('compras',${i},this.value)">
+        ${ganOpcionesTipo(['FA','FB','FC','NCA','NCB','NCC','NDA','NDB','NDC','Ticket','Otro'],c.tipo)}
       </select></td>
-      <td style="text-align:right"><input type="number" value="${c.neto||0}" style="width:90px;text-align:right;font-size:12px" onchange="GAN.compras[${i}].neto=parseFloat(this.value)||0;${recalcTotal(i)}"></td>
-      <td style="text-align:right"><input type="number" value="${c.iva||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.compras[${i}].iva=parseFloat(this.value)||0;${recalcTotal(i)}"></td>
-      <td style="text-align:right"><input type="number" value="${c.noGrav||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.compras[${i}].noGrav=parseFloat(this.value)||0;${recalcTotal(i)}"></td>
-      <td style="text-align:right"><input type="number" value="${c.exento||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.compras[${i}].exento=parseFloat(this.value)||0;${recalcTotal(i)}"></td>
-      <td style="text-align:right"><input type="number" value="${c.otrosImp||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.compras[${i}].otrosImp=parseFloat(this.value)||0;${recalcTotal(i)}"></td>
+      <td style="text-align:right"><input type="number" value="${c.neto||0}" style="width:90px;text-align:right;font-size:12px" onchange="GAN.compras[${i}].neto=ganSigno(GAN.compras[${i}],this.value);${recalcTotal(i)}"></td>
+      <td style="text-align:right"><input type="number" value="${c.iva||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.compras[${i}].iva=ganSigno(GAN.compras[${i}],this.value);${recalcTotal(i)}"></td>
+      <td style="text-align:right"><input type="number" value="${c.noGrav||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.compras[${i}].noGrav=ganSigno(GAN.compras[${i}],this.value);${recalcTotal(i)}"></td>
+      <td style="text-align:right"><input type="number" value="${c.exento||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.compras[${i}].exento=ganSigno(GAN.compras[${i}],this.value);${recalcTotal(i)}"></td>
+      <td style="text-align:right"><input type="number" value="${c.otrosImp||0}" style="width:85px;text-align:right;font-size:12px" onchange="GAN.compras[${i}].otrosImp=ganSigno(GAN.compras[${i}],this.value);${recalcTotal(i)}"></td>
       <td style="text-align:right;font-weight:600">${fmtPesos(c.total)}</td>
       <td style="background:${bg}">
         <select style="font-size:12px;font-weight:600;background:${bg};border:none;width:100%" onchange="GAN.compras[${i}].clasif=this.value;ganRenderCompras();ganActualizarSubtotCompras();ganRecalcular()">
@@ -5726,7 +6151,7 @@ function ganRenderCompras(){
           <option value="No Deducible" ${c.clasif==='No Deducible'?'selected':''}>No Deducible (art.92)</option>
         </select>
       </td>
-      <td><input type="text" value="${c.obs||''}" style="font-size:11px;width:90px" placeholder="Obs..." onchange="GAN.compras[${i}].obs=this.value"></td>
+      <td><input type="text" value="${esc(c.obs||'')}" style="font-size:11px;width:90px" placeholder="Obs..." onchange="GAN.compras[${i}].obs=this.value"></td>
       <td><button class="action-btn del" onclick="GAN.compras.splice(${i},1);ganRenderCompras();ganRecalcular()" title="Eliminar">
         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
       </button></td>
@@ -5755,7 +6180,7 @@ function ganActualizarTotCompras(){
 }
 
 function ganAgregarCompra(){
-  GAN.compras.push({fecha:'',desc:'',tipo:'FA',neto:0,iva:0,noGrav:0,exento:0,otrosImp:0,total:0,clasif:'Deducible',obs:''});
+  GAN.compras.push({fecha:'',desc:'',tipo:'FA',neto:0,iva:0,noGrav:0,exento:0,otrosImp:0,total:0,clasif:'',obs:''});
   GAN.filtroCompras='todos';
   ganRenderCompras();
 }
@@ -5787,6 +6212,7 @@ function ganActualizarTotalDed(){
 
 // ── RECALCULAR ───────────────────────────────────────────────────
 function ganRecalcular(){
+  ganRenderAviso();
   // I. Ingresos
   const ventasNetas = GAN.ventas.reduce((s,v)=>s+(v.total||0)-(v.iva21||0)-(v.iva105||0)-(v.otrosImp||0),0);
   const devoluciones = parseFloat(document.getElementById('gr-devoluciones')?.value||0)||0;
@@ -5824,6 +6250,7 @@ function ganRecalcular(){
 
   // Base imponible neta
   const baseImponible = resImpositivo - deducPers;
+  GAN.baseImponible = baseImponible;
 
   // V. Ingresos no alcanzados (informativos)
   const monoIngresos   = parseFloat(document.getElementById('gr-mono-ingresos')?.value||0)||0;
@@ -5888,15 +6315,20 @@ function ganRecalcular(){
 function ganDescargarExcel(){
   try {
     const wb = XLSX.utils.book_new();
-    const anio = new Date().getFullYear();
+    ganRecalcular(); patRecalcular();
+    // Período: el año con más comprobantes; sin comprobantes, el año anterior
+    const porAnio={};[...GAN.ventas,...GAN.compras].forEach(c=>{const a=(c.fecha||'').slice(0,4);if(a)porAnio[a]=(porAnio[a]||0)+1;});
+    const anio = Object.keys(porAnio).sort((a,b)=>porAnio[b]-porAnio[a])[0] || new Date().getFullYear()-1;
+    const F=(f,v)=>({t:'n',f,v:Number(v)||0}); // fórmula real de Excel + valor ya calculado
+    const tot=(l,k)=>l.reduce((s,x)=>s+(x[k]||0),0);
+    const suma=(col,fin,v)=>fin<2?0:F(`SUM(${col}2:${col}${fin})`,v);
 
     // ── Hoja 1: IVA Ventas ──
     const hv = [['Fecha','Descripción / Cliente','Tipo Cbte.','Neto Gravado ($)','IVA 21% ($)','IVA 10,5% ($)','No Gravado ($)','Exento ($)','Otros Imp. ($)','Total ($)']];
     GAN.ventas.forEach(v => hv.push([v.fecha, v.desc, v.tipo, v.neto||0, v.iva21||0, v.iva105||0, v.noGrav||0, v.exento||0, v.otrosImp||0, v.total||0]));
     const totVRow = hv.length;
     hv.push(['TOTALES','','',
-      `=SUM(D2:D${totVRow})`,`=SUM(E2:E${totVRow})`,`=SUM(F2:F${totVRow})`,
-      `=SUM(G2:G${totVRow})`,`=SUM(H2:H${totVRow})`,`=SUM(I2:I${totVRow})`,`=SUM(J2:J${totVRow})`]);
+      ...[['D','neto'],['E','iva21'],['F','iva105'],['G','noGrav'],['H','exento'],['I','otrosImp'],['J','total']].map(([c,k])=>suma(c,totVRow,tot(GAN.ventas,k)))]);
     const wsV = XLSX.utils.aoa_to_sheet(hv);
     wsV['!cols'] = [{wch:14},{wch:36},{wch:10},{wch:16},{wch:14},{wch:14},{wch:14},{wch:12},{wch:14},{wch:16}];
     XLSX.utils.book_append_sheet(wb, wsV, 'IVA Ventas');
@@ -5906,11 +6338,12 @@ function ganDescargarExcel(){
     GAN.compras.forEach(c => hc.push([c.fecha, c.desc, c.tipo, c.neto||0, c.iva||0, c.noGrav||0, c.exento||0, c.otrosImp||0, c.total||0, c.clasif||'', c.obs||'']));
     const totCRow = hc.length;
     hc.push(['TOTALES','','',
-      `=SUM(D2:D${totCRow})`,`=SUM(E2:E${totCRow})`,`=SUM(F2:F${totCRow})`,
-      `=SUM(G2:G${totCRow})`,`=SUM(H2:H${totCRow})`,`=SUM(I2:I${totCRow})`,'','']);
-    hc.push(['COSTOS','','',`=SUMIF(J2:J${totCRow},"Costo",D2:D${totCRow})`,'','','','','','art. 58-65 LIG','']);
-    hc.push(['DEDUCIBLES','','',`=SUMIF(J2:J${totCRow},"Deducible",D2:D${totCRow})`,'','','','','','art. 85-91 LIG','']);
-    hc.push(['NO DEDUCIBLES','','',`=SUMIF(J2:J${totCRow},"No Deducible",D2:D${totCRow})`,'','','','','','art. 92 LIG','']);
+      ...[['D','neto'],['E','iva'],['F','noGrav'],['G','exento'],['H','otrosImp'],['I','total']].map(([c,k])=>suma(c,totCRow,tot(GAN.compras,k))),'','']);
+    // Igual que en pantalla: neto + no gravado + exento
+    const porClasif=cl=>totCRow<2?0:F(['D','F','G'].map(c=>`SUMIF(J2:J${totCRow},"${cl}",${c}2:${c}${totCRow})`).join('+'),GAN.compras.filter(c=>c.clasif===cl).reduce((s,c)=>s+(c.neto||0)+(c.noGrav||0)+(c.exento||0),0));
+    hc.push(['COSTOS','','',porClasif('Costo'),'','','','','','art. 58-65 LIG','']);
+    hc.push(['DEDUCIBLES','','',porClasif('Deducible'),'','','','','','art. 85-91 LIG','']);
+    hc.push(['NO DEDUCIBLES','','',porClasif('No Deducible'),'','','','','','art. 92 LIG','']);
     const wsC = XLSX.utils.aoa_to_sheet(hc);
     wsC['!cols'] = [{wch:14},{wch:36},{wch:10},{wch:14},{wch:12},{wch:14},{wch:12},{wch:14},{wch:14},{wch:22},{wch:20}];
     XLSX.utils.book_append_sheet(wb, wsC, 'IVA Compras y Gastos');
@@ -5947,22 +6380,22 @@ function ganDescargarExcel(){
       ['I. INGRESOS GRAVADOS (art. 2° y 53° LIG)','Importe ($)','Referencia legal'],
       ['Ventas netas gravadas (sin IVA)',ventasNetas,'art. 2 LIG'],
       ['(-) Devoluciones y descuentos',dv,'editable'],
-      ['= INGRESOS NETOS DEL PERÍODO','=B5-B6','art. 2 LIG'],
+      ['= INGRESOS NETOS DEL PERÍODO',F('B5-B6',ingNetos),'art. 2 LIG'],
       ['','',''],
       ['II. COSTO DE VENTAS (art. 58° a 65° LIG)','',''],
       ['(+) Existencia inicial bienes de cambio',eI,'Inventario inicio'],
       ['(+) Compras/Costos del período',costosPer,'Desde IVA Compras'],
       ['(-) Existencia final bienes de cambio',eF,'Inventario cierre'],
-      ['= COSTO DE VENTAS','=B10+B11-B12','art. 58-62 LIG'],
+      ['= COSTO DE VENTAS',F('B10+B11-B12',costoVentas),'art. 58-62 LIG'],
       ['','',''],
-      ['▶ RESULTADO BRUTO','=B7-B13','art. 53 LIG'],
+      ['▶ RESULTADO BRUTO',F('B7-B13',resBruto),'art. 53 LIG'],
       ['','',''],
       ['III. GASTOS DEDUCIBLES (art. 85° a 91° LIG)','',''],
       ['Gastos deducibles del período',gastosLIB,'Desde IVA Compras'],
       ['Amortizaciones bienes de uso',am,'art. 87 LIG'],
       ['Previsiones malos créditos',pr,'art. 87 inc. b LIG'],
       ['Otros gastos deducibles',od,'art. 91 LIG'],
-      ['= TOTAL GASTOS DEDUCIBLES','=SUM(B18:B21)','art. 85-91 LIG'],
+      ['= TOTAL GASTOS DEDUCIBLES',F('SUM(B18:B21)',totalDed),'art. 85-91 LIG'],
       ['','',''],
       ['IV. AJUSTES IMPOSITIVOS','',''],
       ['Ajuste por inflación impositivo',ajI,'art. 95 / Tít. VI LIG'],
@@ -5971,9 +6404,9 @@ function ganDescargarExcel(){
       ['(-) Quebrantos anteriores',-qb,'art. 19 LIG'],
       ['Otros ajustes',oa,'editable'],
       ['','',''],
-      ['▶ RESULTADO IMPOSITIVO FINAL',resImp,'=B15-B22+B25+B26+B27+B28+B29'],
+      ['▶ RESULTADO IMPOSITIVO FINAL',F('B15-B22+SUM(B25:B29)',resImp),'Bruto - gastos + ajustes'],
       ['(-) Deducciones personales',deducPers,'art. 30 LIG'],
-      ['▶ BASE IMPONIBLE NETA',baseVal,''],
+      ['▶ BASE IMPONIBLE NETA',F('B31-B32',baseVal),''],
       ['','',''],
       ['V. INGRESOS NO ALCANZADOS (informativo)','',''],
       ['Monotributo — ingresos brutos',monoIng,'Régimen simplificado'],
@@ -5995,7 +6428,7 @@ function ganDescargarExcel(){
     const hd = [['Aplica','Concepto','Monto Anual ($)','Base Legal']];
     GAN.deducciones.forEach(d => hd.push([d.aplica?'SÍ':'NO', d.concepto, d.monto, d.base]));
     const totD = hd.length;
-    hd.push(['TOTAL APLICABLES','',`=SUMIF(A2:A${totD},"SÍ",C2:C${totD})`,'Solo marcadas SÍ']);
+    hd.push(['TOTAL APLICABLES','',F(`SUMIF(A2:A${totD},"SÍ",C2:C${totD})`,deducPers),'Solo marcadas SÍ']);
     const wsD = XLSX.utils.aoa_to_sheet(hd);
     wsD['!cols'] = [{wch:10},{wch:58},{wch:20},{wch:24}];
     XLSX.utils.book_append_sheet(wb, wsD, 'Deducciones Personales');
@@ -6039,16 +6472,16 @@ function ganDescargarExcel(){
       ['Rubro / Bien','Valor Inicio ($)','Valor Cierre ($)','Variación ($)','Tipo'],
     ];
     GAN.patrimonio.forEach(r => hp.push([r.rubro, r.inicio, r.cierre, r.cierre-r.inicio, r.tipo]));
-    const totPRow = hp.length;
-    hp.push(['TOTALES', `=SUM(B5:B${totPRow})`, `=SUM(C5:C${totPRow})`, `=SUM(D5:D${totPRow})`, '']);
+    const totPRow = hp.length, pc = GAN.calcPat;
+    hp.push(['TOTALES (las deudas restan)', ...[['B',pc.patrimonioIni],['C',pc.patrimonioCie],['D',pc.patrimonioCie-pc.patrimonioIni]].map(([c,v])=>F(`SUM(${c}5:${c}${totPRow})-2*SUMIF(E5:E${totPRow},"Deuda",${c}5:${c}${totPRow})`,v)), '']);
     hp.push(['','','','','']);
     hp.push(['CÁLCULO DEL CONSUMO (art. 47 LIG)','','','','']);
-    hp.push(['(+) Patrimonio al inicio','','','','']);
+    hp.push(['(+) Patrimonio al inicio',pc.patrimonioIni,'','','']);
     hp.push(['(+) Ingresos gravados (base imponible)',baseVal,'','','']);
-    hp.push(['(+) Ingresos no alcanzados',monoIng+depBruto+alqBruto+otrosNA,'','','']);
-    hp.push(['(-) Patrimonio al cierre','','','','']);
+    hp.push(['(+) Ingresos no alcanzados',monoIng+depBruto+alqBruto+otrosNA+ivaOtrosV,'','','']);
+    hp.push(['(-) Patrimonio al cierre',pc.patrimonioCie,'','','']);
     hp.push(['(-) Incrementos patrimoniales justificados',incJustif,'','','']);
-    hp.push(['= CONSUMO ESTIMADO DEL PERÍODO (mín. $0)','','','','']);
+    hp.push(['= CONSUMO ESTIMADO DEL PERÍODO (mín. $0)',pc.totalConsumos,'','','']);
     const wsP = XLSX.utils.aoa_to_sheet(hp);
     wsP['!cols'] = [{wch:50},{wch:18},{wch:18},{wch:18},{wch:16}];
     XLSX.utils.book_append_sheet(wb, wsP, 'Variación Patrimonial');
@@ -6619,7 +7052,7 @@ function factEnviar(){
 
   const registro = {
     id: Date.now().toString(),
-    fecha: new Date().toISOString().split('T')[0],
+    fecha: today(),
     nombre: nombre.toUpperCase(),
     cuit: document.getElementById('fact-cuit').value,
     condIva: document.getElementById('fact-iva').value,
@@ -6871,7 +7304,7 @@ function factExportarExcel(){
     {wch:12},{wch:12},{wch:14},{wch:10},{wch:14},{wch:10},{wch:10},{wch:14}];
   XLSX.utils.book_append_sheet(wb, ws2, 'Detalle facturas');
 
-  XLSX.writeFile(wb, `Facturacion_${new Date().toISOString().slice(0,10)}.xlsx`);
+  XLSX.writeFile(wb, `Facturacion_${today()}.xlsx`);
   toast('✅ Excel exportado — 2 hojas: Resumen + Detalle de facturas','ok');
 }
 
